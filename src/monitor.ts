@@ -496,7 +496,8 @@ export class SentinelMonitor extends DurableObject<Env> {
 
     if (method === "POST" && path === "/internal/simulate") {
       const sendTelegram = url.searchParams.get("notify") !== "0";
-      const res = await this.runSimulation(sendTelegram);
+      const useBurst = url.searchParams.get("burst") === "1";
+      const res = await this.runSimulation(sendTelegram, useBurst);
       return Response.json(res);
     }
 
@@ -653,7 +654,7 @@ export class SentinelMonitor extends DurableObject<Env> {
    * one logical event (and zero duplicates on repeat), without mutating live movie_state.
    * Any Telegram message sent begins with "TEST".
    */
-  private async runSimulation(sendTelegram: boolean) {
+  private async runSimulation(sendTelegram: boolean, useBurst = false) {
     const nowIso = new Date().toISOString();
     const baseObs: MovieObservation = {
       movieId: "sim-movie-id",
@@ -686,15 +687,24 @@ export class SentinelMonitor extends DurableObject<Env> {
     const firstEvents = await detectEvents(before, after, { isInitialScan: false, isTest: true });
     const repeatEvents = await detectEvents(after, after, { isInitialScan: false, isTest: true });
 
-    let telegramResult = null;
+    let telegramSentCount = 0;
     if (sendTelegram && firstEvents.length > 0) {
       const rendered = renderEventNotification(firstEvents[0]!, { isTest: true });
-      telegramResult = await sendTelegramMessage(
-        this.env.TELEGRAM_BOT_TOKEN ?? "",
-        this.env.TELEGRAM_CHAT_ID ?? "",
-        rendered.text,
-        rendered.buttons
-      );
+      const totalBuzzes = useBurst ? this.settings.urgentAlertBurstCount : 1;
+      for (let buzz = 1; buzz <= totalBuzzes; buzz++) {
+        if (buzz > 1) await sleepMs(this.settings.urgentAlertBurstDelayMs);
+        const text =
+          totalBuzzes > 1
+            ? `🔔 <b>ALERT ${buzz}/${totalBuzzes}${buzz > 1 ? " — HURRY!" : ""}</b>\n\n${rendered.text}`
+            : rendered.text;
+        const r = await sendTelegramMessage(
+          this.env.TELEGRAM_BOT_TOKEN ?? "",
+          this.env.TELEGRAM_CHAT_ID ?? "",
+          text,
+          rendered.buttons
+        );
+        if (r.ok) telegramSentCount++;
+      }
     }
 
     return {
@@ -703,7 +713,8 @@ export class SentinelMonitor extends DurableObject<Env> {
       repeatCheckEventCount: repeatEvents.length,
       eventType: firstEvents[0]?.eventType ?? null,
       fingerprint: firstEvents[0]?.fingerprint ?? null,
-      telegramSent: telegramResult?.ok ?? false,
+      telegramSent: telegramSentCount > 0,
+      telegramSentCount,
     };
   }
 
