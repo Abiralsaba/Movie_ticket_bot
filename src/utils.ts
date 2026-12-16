@@ -91,7 +91,7 @@ export function computeBackoffMs(
   }
   const exp = Math.min(8, Math.max(0, consecutiveFailures - 1));
   const raw = Math.min(maxMs, baseMs * Math.pow(2, exp));
-  const jitter = 0.85 + jitterFn() * 0.3; // +/- 15% jitter
+  const jitter = 0.85 + jitterFn() * 0.3;
   return Math.min(maxMs, Math.round(raw * jitter));
 }
 

@@ -20,9 +20,9 @@ export const MIN_CATALOGUE_INTERVAL_SEC = 60;
 export const MAX_CATALOGUE_INTERVAL_SEC = 600;
 
 export const REQUEST_TIMEOUT_MS = 10_000;
-export const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB safety cap
+export const MAX_RESPONSE_BYTES = 1_048_576;
 export const MANUAL_CHECK_COOLDOWN_MS = 10_000;
-export const VENUE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+export const VENUE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const MAX_OUTBOX_ATTEMPTS = 8;
 
 export const USER_AGENT = "CineplexSentinel/1.0 (+https://starcineplex.com/ movie-release-monitor)";

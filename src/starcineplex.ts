@@ -276,7 +276,6 @@ export function findMovieInCatalogue(
   const normTargetTitle = stripPunct(targetTitle);
   const targetTokens = normTargetTitle.split(" ").filter((t) => t.length >= 3);
 
-  // Pass 1: exact slug, UUID, or exact title match
   for (const m of movies) {
     if (normalizeText(m.slug) === normSlug) return m;
     if (targetMovieId && m.id === targetMovieId) return m;
@@ -284,8 +283,6 @@ export function findMovieInCatalogue(
     if (titleEn && titleEn === normTargetTitle) return m;
   }
 
-  // Pass 2: safeguard against duplicate/suffixed listings (e.g. "avengers-doomsday-3d" or "Avengers Doomsday (3D)")
-  // Requires ALL significant title tokens (e.g. both "avengers" and "doomsday"), so "Avengers Endgame: Encore" never matches.
   for (const m of movies) {
     const slugNorm = normalizeText(m.slug);
     if (slugNorm.startsWith(`${normSlug}-`)) return m;
@@ -297,12 +294,6 @@ export function findMovieInCatalogue(
   return null;
 }
 
-/**
- * Resolves official Bangladesh release date strictly matching Star Cineplex's frontend logic:
- * When `bdReleaseMode === "coming-soon"`, the site displays "Coming soon" even if
- * `localReleaseDate` holds a placeholder date. Only `"date"` (or null with active release)
- * represents an officially announced BD release date.
- */
 export function resolveVerifiedBdReleaseDate(movie: RawKicholeMovie): string | null {
   const mode = normalizeText(movie.bdReleaseMode);
   if (mode === "coming-soon") return null;
@@ -348,8 +339,7 @@ export function parseActiveShows(
       statusNorm === "soldout" ||
       statusNorm === "sold_out" ||
       (statusNorm === "selling" && availableSeats <= 0);
-    // Strictly bookable ONLY when status is "Selling", seats > 0, and online sales are enabled.
-    // Published or Scheduled screenings must NEVER be treated as bookable tickets.
+
     const bookableOnline =
       statusNorm === "selling" && !isSoldOut && channelNorm !== "counteronly";
 
@@ -379,11 +369,6 @@ export function parseActiveShows(
   return active;
 }
 
-/**
- * Safe HTML inspection helper (used for HTML sanity tests and connectivity probes).
- * Explicitly ignores global navigation "BUY TICKETS" links and hidden `<script>` / RSC payloads
- * so preloaded text never causes false positives.
- */
 export function inspectHtmlPageSafety(html: string, targetSlug: string): {
   isValidHtml: boolean;
   isBlocked: boolean;
@@ -398,7 +383,6 @@ export function inspectHtmlPageSafety(html: string, targetSlug: string): {
       html
     );
 
-  // Strip scripts, styles, header, and footer to avoid global nav "BUY TICKETS" and hidden RSC/JSON data.
   const visibleMain = html
     .replace(/<script[\s\S]*?<\/script>/gi, "")
     .replace(/<style[\s\S]*?<\/style>/gi, "")
@@ -564,7 +548,6 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
 
   let activeShowtimes = parseCombinedShows(opts.venueLookup.venues, opts.venueLookup.halls);
 
-  // If we found active showtimes with unresolved branch names, signal caller to refresh venues.
   const needsVenueRefresh =
     activeShowtimes.length > 0 &&
     activeShowtimes.some((s) => s.branchName.startsWith("Branch "));
@@ -614,10 +597,6 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
   };
 }
 
-/**
- * Phase 2 connectivity test: probes both Star Cineplex HTML pages and verified public JSON APIs
- * from inside the Cloudflare Workers runtime.
- */
 export async function runConnectivityProbe(
   orgId: string,
   targetSlug: string,

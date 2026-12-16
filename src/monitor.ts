@@ -252,7 +252,6 @@ export class SentinelMonitor extends DurableObject<Env> {
         }
       }
 
-      // Update source health (only write when transitioning from unhealthy or first success)
       if (health.status !== "HEALTHY" || health.consecutiveFailures > 0 || !health.lastSuccessAt) {
         this.store.saveSourceHealth({
           sourceName: PRIMARY_SOURCE_NAME,
@@ -267,7 +266,6 @@ export class SentinelMonitor extends DurableObject<Env> {
         });
       }
 
-      // Update metrics & config
       const prevTotal = metrics.successfulChecks;
       metrics.totalChecks += 1;
       metrics.successfulChecks += 1;
@@ -294,7 +292,7 @@ export class SentinelMonitor extends DurableObject<Env> {
         suspended: false,
       };
     } catch (err) {
-      // IMPORTANT: Never overwrite previous verified movie_state on scan failure!
+
       const isSourceErr = err instanceof SourceFetchError;
       const errMsg = err instanceof Error ? err.message : String(err);
       const kind = isSourceErr ? err.kind : "NETWORK_ERROR";
@@ -380,9 +378,6 @@ export class SentinelMonitor extends DurableObject<Env> {
     }
   }
 
-  /**
-   * Sends due Telegram notifications from the persistent outbox with controlled backoff.
-   */
   async flushOutbox(): Promise<{ sent: number; failed: number }> {
     const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
     const chatId = this.env.TELEGRAM_CHAT_ID ?? "";
@@ -409,15 +404,12 @@ export class SentinelMonitor extends DurableObject<Env> {
               .filter((id) => id !== chatId)
           : [];
 
-        // Deliver Buzz 1 to approved subscribers (best-effort so a blocked subscriber never stalls admin delivery)
         if (extraChatIds.length > 0) {
           await Promise.allSettled(
             extraChatIds.map((subId) => sendTelegramMessage(botToken, subId, firstText, buttons))
           );
         }
 
-        // Send follow-up back-to-back alerts for high-priority release/ticket drops
-        // while keeping a single deduplicated logical event in SQLite.
         for (let buzz = 2; buzz <= totalBuzzes; buzz++) {
           await sleepMs(this.settings.urgentAlertBurstDelayMs);
           const followUp = `🔔 <b>ALERT ${buzz}/${totalBuzzes} — HURRY!</b>\n\n${item.text}`;
@@ -459,9 +451,6 @@ export class SentinelMonitor extends DurableObject<Env> {
     return { sent, failed };
   }
 
-  /**
-   * Handles internal RPC HTTP requests forwarded from the Worker entrypoint.
-   */
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -580,7 +569,6 @@ export class SentinelMonitor extends DurableObject<Env> {
     config.enabled = true;
     this.store.saveConfig(config);
 
-    // Clear suspension flag on explicit admin start/resume
     const health = this.store.getSourceHealth(PRIMARY_SOURCE_NAME);
     if (health.suspended) {
       health.suspended = false;
@@ -686,11 +674,6 @@ export class SentinelMonitor extends DurableObject<Env> {
     };
   }
 
-  /**
-   * Simulation mode: verifies Coming Soon -> Now Showing transition produces exactly
-   * one logical event (and zero duplicates on repeat), without mutating live movie_state.
-   * Any Telegram message sent begins with "TEST".
-   */
   private async runSimulation(sendTelegram: boolean, useBurst = false, includeSubscribers = false) {
     const nowIso = new Date().toISOString();
     const baseObs: MovieObservation = {
@@ -790,8 +773,7 @@ export class SentinelMonitor extends DurableObject<Env> {
 
     if (!isAuthorizedChat(chatId, adminChatId)) {
       safeLog("warn", "Rejected Telegram command from unauthorized chat");
-      // If a friend sends /start in a private chat, forward an approval prompt to the admin
-      // (never grants admin access or auto-subscribes without explicit owner approval).
+
       if (cmd === "/start" && adminChatId) {
         const strChatId = String(chatId);
         const alreadySub = this.store.getSubscribers().some((s) => s.chatId === strChatId);

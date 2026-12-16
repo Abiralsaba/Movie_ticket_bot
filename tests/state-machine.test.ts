@@ -155,7 +155,6 @@ describe("Movie state machine & change detection", () => {
     expect(pubEvents.map((e) => e.eventType)).toEqual(["NEW_SHOWTIMES"]);
     expect(pubEvents.some((e) => e.eventType === "ADVANCE_BOOKING" || e.eventType === "BOOKING_AVAILABLE")).toBe(false);
 
-    // Same show transitions Published -> Selling -> MUST emit ADVANCE_BOOKING immediately
     const nowSelling = buildMovieSnapshot(
       makeBaseObs({
         activeShowtimes: [{ ...publishedShow, status: "Selling", bookableOnline: true }],
@@ -226,11 +225,9 @@ describe("Movie state machine & change detection", () => {
       NOW_MS
     );
 
-    // Same show persists -> zero events
     const sameEvents = await detectEvents(before, before, { isInitialScan: false });
     expect(sameEvents).toHaveLength(0);
 
-    // Second screening added -> NEW_SHOWTIMES
     const withSecond = buildMovieSnapshot(
       makeBaseObs({
         inNowShowingCatalogue: true,
@@ -244,7 +241,6 @@ describe("Movie state machine & change detection", () => {
     const addedEvents = await detectEvents(before, withSecond, { isInitialScan: false });
     expect(addedEvents.map((e) => e.eventType)).toEqual(["NEW_SHOWTIMES"]);
 
-    // Repeating same check -> zero events
     const repeatEvents = await detectEvents(withSecond, withSecond, { isInitialScan: false });
     expect(repeatEvents).toHaveLength(0);
   });

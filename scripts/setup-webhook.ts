@@ -26,7 +26,7 @@ async function main() {
   console.log("setWebhook result:", json);
   if (!json.ok) process.exit(1);
 
-  const infoRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getWebhookInfo`);
+  const infoRes = await fetch(`https:
   const info = await infoRes.json();
   console.log("getWebhookInfo:", JSON.stringify(info, null, 2));
 }

@@ -147,10 +147,6 @@ export function hasSnapshotMateriallyChanged(
   return prevIds !== nextIds;
 }
 
-/**
- * Compares previous verified snapshot against the new snapshot and generates
- * uniquely fingerprinted logical events (zero duplicates across repeated checks).
- */
 export async function detectEvents(
   previous: MovieSnapshot | null,
   current: MovieSnapshot,
@@ -159,7 +155,6 @@ export async function detectEvents(
   const events: DetectedEvent[] = [];
   const testPrefix = options.isTest ? "test:" : "";
 
-  // 1. Initial startup status notification
   if (options.isInitialScan && !options.isTest) {
     const fp = await sha256Hex(`${testPrefix}startup:${current.slug}`);
     events.push({
@@ -179,7 +174,6 @@ export async function detectEvents(
     });
   }
 
-  // 2. Now Showing detected (Monitor A / B)
   const becameNowShowing =
     current.releaseStatus === "NOW_SHOWING" &&
     (!previous || previous.releaseStatus !== "NOW_SHOWING");
@@ -204,13 +198,10 @@ export async function detectEvents(
     });
   }
 
-  // 3. Bangladesh release date announced (Monitor B)
   const bdDateChanged =
     current.bdReleaseDate !== null &&
     (!previous || previous.bdReleaseDate !== current.bdReleaseDate);
 
-  // Only emit release-announced event when transitioning from Coming Soon / null or changing date
-  // (skip on initial scan if already NOW_SHOWING to avoid noisy double alerts)
   if (bdDateChanged && !(options.isInitialScan && current.releaseStatus === "NOW_SHOWING")) {
     const fp = await sha256Hex(
       `${testPrefix}bd_release:${current.slug}:${current.bdReleaseDate}`
@@ -230,7 +221,6 @@ export async function detectEvents(
     });
   }
 
-  // 4. Advance booking / booking available (Monitor B / D)
   const bookableShows = current.activeShowtimes.filter((s) => s.bookableOnline);
   const wasBookable =
     previous !== null &&
@@ -241,7 +231,7 @@ export async function detectEvents(
     current.bookingStatus === "BOOKING_AVAILABLE";
 
   if (isNowBookable && bookableShows.length > 0 && !wasBookable) {
-    // Prioritize Centrepoint, Uttara when available so preferred branch shows up first!
+
     const prioritizedShows = [...bookableShows].sort((a, b) => {
       const aCpu = a.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(a.branchName) ? 0 : 1;
       const bCpu = b.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(b.branchName) ? 0 : 1;
@@ -271,9 +261,6 @@ export async function detectEvents(
     });
   }
 
-  // 5. New screenings published (Monitor D)
-  // Fires when new active showtimes appear that weren't in previous snapshot
-  // (avoid duplicating the exact initial batch if we already fired ADVANCE_BOOKING / BOOKING_AVAILABLE above)
   const prevShowIds = new Set((previous?.activeShowtimes ?? []).map((s) => s.id));
   const newlyAddedShows: ShowtimeInfo[] = current.activeShowtimes
     .filter((s) => !prevShowIds.has(s.id))
