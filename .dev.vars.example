@@ -1,0 +1,7 @@
+# Local development secrets for `wrangler dev` (NEVER commit `.dev.vars` to Git!)
+# Copy this file to `.dev.vars` and fill in your real values for local testing.
+
+TELEGRAM_BOT_TOKEN=123456789:REPLACE_WITH_YOUR_BOT_TOKEN
+TELEGRAM_CHAT_ID=REPLACE_WITH_YOUR_NUMERIC_CHAT_ID
+ADMIN_API_TOKEN=REPLACE_WITH_A_LONG_RANDOM_SECRET
+TELEGRAM_WEBHOOK_SECRET=REPLACE_WITH_A_RANDOM_WEBHOOK_SECRET

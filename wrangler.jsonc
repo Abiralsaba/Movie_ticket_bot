@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cineplex-sentinel",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SENTINEL_MONITOR",
+        "class_name": "SentinelMonitor"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["SentinelMonitor"]
+    }
+  ],
+  "vars": {
+    "APP_VERSION": "1.0.0",
+    "TARGET_MOVIE_SLUG": "avengers-doomsday",
+    "TARGET_MOVIE_TITLE": "Avengers: Doomsday",
+    "STARCINEPLEX_ORG_ID": "0ab00001-0000-0000-0000-000000000001",
+    "PRIMARY_INTERVAL_SECONDS": "30",
+    "CATALOGUE_INTERVAL_SECONDS": "120",
+    "FAILURE_ALERT_THRESHOLD": "3"
+  }
+}
