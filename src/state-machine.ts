@@ -1,3 +1,4 @@
+import { CENTREPOINT_VENUE_ID } from "./config.ts";
 import type {
   BookingStatus,
   DetectedEvent,
@@ -252,7 +253,13 @@ export async function detectEvents(
     current.bookingStatus === "BOOKING_AVAILABLE";
 
   if (isNowBookable && bookableShows.length > 0 && !wasBookable) {
-    const firstShow = bookableShows[0]!;
+    // Prioritize Centrepoint, Uttara when available so preferred branch shows up first!
+    const prioritizedShows = [...bookableShows].sort((a, b) => {
+      const aCpu = a.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(a.branchName) ? 0 : 1;
+      const bCpu = b.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(b.branchName) ? 0 : 1;
+      return aCpu - bCpu;
+    });
+    const firstShow = prioritizedShows[0]!;
     const isAdvance = current.bookingStatus === "ADVANCE_BOOKING_OPEN";
     const eventType = isAdvance ? "ADVANCE_BOOKING" : "BOOKING_AVAILABLE";
     const fp = await sha256Hex(
@@ -268,7 +275,8 @@ export async function detectEvents(
         bookingStatusLabel: isAdvance ? "Advance Booking" : "Booking Available",
         showCount: bookableShows.length,
         featuredShow: firstShow,
-        shows: bookableShows.slice(0, 8),
+        shows: prioritizedShows.slice(0, 8),
+        branches: current.branches,
         sourceUrl: current.sourceUrl,
       },
       detectedAt: current.detectedAt,
@@ -279,9 +287,13 @@ export async function detectEvents(
   // Fires when new active showtimes appear that weren't in previous snapshot
   // (avoid duplicating the exact initial batch if we already fired ADVANCE_BOOKING / BOOKING_AVAILABLE above)
   const prevShowIds = new Set((previous?.activeShowtimes ?? []).map((s) => s.id));
-  const newlyAddedShows: ShowtimeInfo[] = current.activeShowtimes.filter(
-    (s) => !prevShowIds.has(s.id)
-  );
+  const newlyAddedShows: ShowtimeInfo[] = current.activeShowtimes
+    .filter((s) => !prevShowIds.has(s.id))
+    .sort((a, b) => {
+      const aCpu = a.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(a.branchName) ? 0 : 1;
+      const bCpu = b.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(b.branchName) ? 0 : 1;
+      return aCpu - bCpu;
+    });
   const alreadyNotifiedBooking = events.some(
     (e) => e.eventType === "ADVANCE_BOOKING" || e.eventType === "BOOKING_AVAILABLE"
   );

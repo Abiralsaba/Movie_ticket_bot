@@ -494,7 +494,11 @@ export class SentinelMonitor extends DurableObject<Env> {
     const config = this.store.getConfig();
     const snapshot = this.store.getMovieSnapshot(this.settings.movieSlug);
     const metrics = this.store.getMetrics();
-    const sources = this.store.getAllSourceHealth();
+    const sources = this.store.getAllSourceHealth().map((s) => ({
+      ...s,
+      lastSuccessAt:
+        s.status === "HEALTHY" && metrics.lastSuccessAt ? metrics.lastSuccessAt : s.lastSuccessAt,
+    }));
     const rawAlarmMs = await this.ctx.storage.getAlarm();
     const scheduledAlarmAt = rawAlarmMs !== null ? new Date(rawAlarmMs).toISOString() : null;
     const lastSuccessfulCheckAt = metrics.lastSuccessAt ?? snapshot?.lastSuccessfulCheckAt ?? null;
@@ -720,8 +724,12 @@ export class SentinelMonitor extends DurableObject<Env> {
         break;
       }
       case "/health": {
-        const sources = this.store.getAllSourceHealth();
         const metrics = this.store.getMetrics();
+        const sources = this.store.getAllSourceHealth().map((s) => ({
+          ...s,
+          lastSuccessAt:
+            s.status === "HEALTHY" && metrics.lastSuccessAt ? metrics.lastSuccessAt : s.lastSuccessAt,
+        }));
         const pending = this.store.countPendingOutbox();
         reply = renderHealthCommand(sources, metrics, pending);
         break;

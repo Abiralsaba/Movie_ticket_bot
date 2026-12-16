@@ -1,4 +1,4 @@
-import { SITE_BASE_URL } from "./config.ts";
+import { CENTREPOINT_BRANCH_URL, SITE_BASE_URL } from "./config.ts";
 import { formatStatusLabel } from "./state-machine.ts";
 import type {
   DetectedEvent,
@@ -39,9 +39,11 @@ export async function sendTelegramMessage(
   };
 
   if (buttons.length > 0) {
-    body.reply_markup = {
-      inline_keyboard: [buttons.map((b) => ({ text: b.text, url: b.url }))],
-    };
+    const rows: Array<Array<{ text: string; url: string }>> = [];
+    for (let i = 0; i < buttons.length; i += 2) {
+      rows.push(buttons.slice(i, i + 2).map((b) => ({ text: b.text, url: b.url })));
+    }
+    body.reply_markup = { inline_keyboard: rows };
   }
 
   try {
@@ -113,10 +115,12 @@ export function renderEventNotification(
           `<b>Previous status:</b> ${prev}\n` +
           `<b>Detected at:</b> ${detectedStr}\n\n` +
           `Star Cineplex has added ${title} to its Now Showing catalogue.\n` +
-          `Check the official movie page and available screenings immediately.\n\n` +
-          `Movie page:\n${escapeHtml(movieUrl)}`,
+          `Check the official movie page and Centrepoint, Uttara immediately.\n\n` +
+          `Movie page:\n${escapeHtml(movieUrl)}\n` +
+          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
         buttons: [
           { text: "View Movie", url: movieUrl },
+          { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
           { text: "View Showtimes", url: showtimesUrl },
         ],
       };
@@ -130,12 +134,15 @@ export function renderEventNotification(
       );
       const show = event.payload.featuredShow as ShowtimeInfo | undefined;
       const showCount = Number(event.payload.showCount ?? 1);
+      const branches = (event.payload.branches as string[] | undefined) ?? [];
       const bookUrl = show?.bookingUrl ?? movieUrl;
       const branch = escapeHtml(show?.branchName ?? "Star Cineplex");
       const dateStr = escapeHtml(formatDisplayDate(show?.date ?? null));
       const timeStr = escapeHtml(show?.time ?? "TBA");
       const formatStr = escapeHtml(show?.format ?? "2D");
-      const extraNote = showCount > 1 ? `\n<b>Total bookable shows:</b> ${showCount}` : "";
+      const extraNote =
+        (showCount > 1 ? `\n<b>Total bookable shows:</b> ${showCount}` : "") +
+        (branches.length > 1 ? `\n<b>Branches:</b> ${escapeHtml(branches.join(", "))}` : "");
 
       return {
         text:
@@ -147,9 +154,11 @@ export function renderEventNotification(
           `<b>Time:</b> ${timeStr}\n` +
           `<b>Format:</b> ${formatStr}${extraNote}\n` +
           `<b>Detected at:</b> ${detectedStr}\n\n` +
-          `Book tickets:\n${escapeHtml(bookUrl)}`,
+          `Book tickets:\n${escapeHtml(bookUrl)}\n` +
+          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
         buttons: [
           { text: "Book Tickets", url: bookUrl },
+          { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
           { text: "View Movie", url: movieUrl },
           { text: "View Showtimes", url: showtimesUrl },
         ],
@@ -165,9 +174,11 @@ export function renderEventNotification(
           `<b>Previous status:</b> ${prev}\n` +
           `<b>Bangladesh release:</b> ${newDate}\n` +
           `<b>Detected at:</b> ${detectedStr}\n\n` +
-          `Official movie page:\n${escapeHtml(movieUrl)}`,
+          `Official movie page:\n${escapeHtml(movieUrl)}\n` +
+          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
         buttons: [
           { text: "View Movie", url: movieUrl },
+          { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
           { text: "View Showtimes", url: showtimesUrl },
         ],
       };
@@ -187,10 +198,12 @@ export function renderEventNotification(
       const buttons: InlineButton[] = firstBookable
         ? [
             { text: "Book Tickets", url: firstBookable.bookingUrl },
+            { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
             { text: "View Showtimes", url: showtimesUrl },
           ]
         : [
             { text: "View Movie", url: movieUrl },
+            { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
             { text: "View Showtimes", url: showtimesUrl },
           ];
       const moreLine = total > shows.length ? `\n…and ${total - shows.length} more show(s).` : "";
@@ -200,7 +213,8 @@ export function renderEventNotification(
           `${prefix}🎬 <b>NEW DOOMSDAY SHOWTIMES!</b>\n\n` +
           `${lines}${moreLine}\n\n` +
           `<b>Detected at:</b> ${detectedStr}\n` +
-          `Movie page:\n${escapeHtml(movieUrl)}`,
+          `Movie page:\n${escapeHtml(movieUrl)}\n` +
+          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
         buttons,
       };
     }
