@@ -358,6 +358,9 @@ export function renderHelpCommand(): string {
     `/test — Send a clearly marked TEST notification\n` +
     `/interval [seconds] — View or set check interval (15–300s)\n` +
     `/movies — Show monitored movies\n` +
+    `/subscribers — List approved alert subscribers\n` +
+    `/adduser &lt;id&gt; [name] — Approve a friend for movie alerts\n` +
+    `/removeuser &lt;id&gt; — Remove a subscriber\n` +
     `/help — Show this help message`
   );
 }

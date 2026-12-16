@@ -134,6 +134,7 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
         DELETE FROM detected_events;
         DELETE FROM notification_outbox;
         DELETE FROM venue_cache;
+        DELETE FROM subscribers;
         UPDATE monitor_config
           SET enabled = 0, initialized = 0, primary_interval_sec = 30,
               catalogue_interval_sec = 120, failure_alert_threshold = 3,
@@ -459,5 +460,77 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     await sendCmd("/check");
     expect(mock.sentTelegramPayloads.some((p) => p.text.includes("Manual Scan Complete"))).toBe(true);
     expect(mock.sentTelegramPayloads.some((p) => p.text.includes("Please wait"))).toBe(true);
+  });
+
+  it("handles friend /start approval flow, /adduser, /subscribers, multi-user 4x burst, and /removeuser", async () => {
+    const mock = installFetchMock({ nowShowing: false });
+    const sendAs = (chatId: number, text: string, firstName = "User") =>
+      SELF.fetch("https://sentinel.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret",
+        },
+        body: JSON.stringify({
+          message: {
+            chat: { id: chatId, type: "private", first_name: firstName },
+            from: { id: chatId, first_name: firstName, username: firstName.toLowerCase() },
+            text,
+          },
+        }),
+      });
+
+    // 1. Friend sends /start -> rejected from admin control, admin notified with /adduser prompt
+    const friendStart = await sendAs(555666777, "/start", "Rafi");
+    expect((await friendStart.json()) as { ok: boolean }).toMatchObject({ ok: false, ignored: true });
+    expect(
+      mock.sentTelegramPayloads.some(
+        (p) => p.chat_id === "999999999" && p.text.includes("/adduser 555666777 Rafi")
+      )
+    ).toBe(true);
+
+    // 2. Admin approves friend & lists subscribers
+    await sendAs(999999999, "/adduser 555666777 Rafi");
+    await sendAs(999999999, "/subscribers");
+    expect(
+      mock.sentTelegramPayloads.some(
+        (p) => p.chat_id === "999999999" && p.text.includes("Rafi") && p.text.includes("555666777")
+      )
+    ).toBe(true);
+    expect(
+      mock.sentTelegramPayloads.some(
+        (p) => p.chat_id === "555666777" && p.text.includes("Approved!")
+      )
+    ).toBe(true);
+
+    // 3. Start monitor (STARTUP stays admin-only!), then transition to NOW_SHOWING -> 4x burst to BOTH admin & Rafi
+    await SELF.fetch("https://sentinel.test/api/start", { method: "POST", headers: ADMIN_AUTH });
+    expect(
+      mock.sentTelegramPayloads.some(
+        (p) => p.chat_id === "555666777" && p.text.includes("CINEPLEX SENTINEL STARTED")
+      )
+    ).toBe(false);
+
+    mock.nowShowing = true;
+    const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
+    const stub = env.SENTINEL_MONITOR.get(id);
+    await runDurableObjectAlarm(stub);
+
+    const adminAlerts = mock.sentTelegramPayloads.filter(
+      (p) => p.chat_id === "999999999" && p.text.includes("DOOMSDAY IS NOW SHOWING!")
+    );
+    const friendAlerts = mock.sentTelegramPayloads.filter(
+      (p) => p.chat_id === "555666777" && p.text.includes("DOOMSDAY IS NOW SHOWING!")
+    );
+    expect(adminAlerts).toHaveLength(4);
+    expect(friendAlerts).toHaveLength(4);
+
+    // 4. Admin removes friend
+    await sendAs(999999999, "/removeuser 555666777");
+    expect(
+      mock.sentTelegramPayloads.some(
+        (p) => p.chat_id === "999999999" && p.text.includes("Removed subscriber")
+      )
+    ).toBe(true);
   });
 });

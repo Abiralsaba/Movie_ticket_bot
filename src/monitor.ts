@@ -40,10 +40,17 @@ import type {
   MovieObservation,
   MovieSnapshot,
 } from "./types.ts";
-import { computeBackoffMs, safeLog, sha256Hex } from "./utils.ts";
+import { computeBackoffMs, escapeHtml, safeLog, sha256Hex } from "./utils.ts";
 
 const PRIMARY_SOURCE_NAME = "starcineplex-api";
 const URGENT_BURST_EVENTS = new Set(["NOW_SHOWING", "ADVANCE_BOOKING", "BOOKING_AVAILABLE"]);
+const SUBSCRIBER_MOVIE_EVENTS = new Set([
+  "NOW_SHOWING",
+  "ADVANCE_BOOKING",
+  "BOOKING_AVAILABLE",
+  "BD_RELEASE_ANNOUNCED",
+  "NEW_SHOWTIMES",
+]);
 
 function sleepMs(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
@@ -405,12 +412,29 @@ export class SentinelMonitor extends DurableObject<Env> {
       const result = await sendTelegramMessage(botToken, chatId, firstText, buttons);
 
       if (result.ok) {
+        const extraChatIds = SUBSCRIBER_MOVIE_EVENTS.has(item.eventType)
+          ? this.store
+              .getSubscribers()
+              .map((s) => s.chatId)
+              .filter((id) => id !== chatId)
+          : [];
+
+        // Deliver Buzz 1 to approved subscribers (best-effort so a blocked subscriber never stalls admin delivery)
+        if (extraChatIds.length > 0) {
+          await Promise.allSettled(
+            extraChatIds.map((subId) => sendTelegramMessage(botToken, subId, firstText, buttons))
+          );
+        }
+
         // Send follow-up back-to-back alerts for high-priority release/ticket drops
         // while keeping a single deduplicated logical event in SQLite.
         for (let buzz = 2; buzz <= totalBuzzes; buzz++) {
           await sleepMs(this.settings.urgentAlertBurstDelayMs);
           const followUp = `🔔 <b>ALERT ${buzz}/${totalBuzzes} — HURRY!</b>\n\n${item.text}`;
-          await sendTelegramMessage(botToken, chatId, followUp, buttons);
+          await Promise.allSettled([
+            sendTelegramMessage(botToken, chatId, followUp, buttons),
+            ...extraChatIds.map((subId) => sendTelegramMessage(botToken, subId, followUp, buttons)),
+          ]);
         }
 
         const sentIso = new Date().toISOString();
@@ -503,7 +527,11 @@ export class SentinelMonitor extends DurableObject<Env> {
 
     if (method === "POST" && path === "/internal/telegram-update") {
       const payload = (await request.json().catch(() => null)) as {
-        message?: { chat?: { id?: number | string }; text?: string };
+        message?: {
+          chat?: { id?: number | string; type?: string; first_name?: string; last_name?: string; username?: string };
+          from?: { id?: number | string; first_name?: string; last_name?: string; username?: string };
+          text?: string;
+        };
       } | null;
       const result = await this.handleTelegramUpdate(payload);
       return Response.json(result);
@@ -719,22 +747,64 @@ export class SentinelMonitor extends DurableObject<Env> {
   }
 
   private async handleTelegramUpdate(
-    update: { message?: { chat?: { id?: number | string }; text?: string } } | null
+    update: {
+      message?: {
+        chat?: { id?: number | string; type?: string; first_name?: string; last_name?: string; username?: string };
+        from?: { id?: number | string; first_name?: string; last_name?: string; username?: string };
+        text?: string;
+      };
+    } | null
   ): Promise<{ ok: boolean; ignored?: boolean; command?: string }> {
     const chatId = update?.message?.chat?.id;
     const rawText = update?.message?.text?.trim();
     if (!chatId || !rawText) return { ok: true, ignored: true };
 
-    if (!isAuthorizedChat(chatId, this.env.TELEGRAM_CHAT_ID)) {
-      safeLog("warn", "Rejected Telegram command from unauthorized chat");
-      return { ok: false, ignored: true };
-    }
-
     const parts = rawText.split(/\s+/);
     const cmd = (parts[0] ?? "").toLowerCase().split("@")[0] ?? "";
     const arg = parts[1];
-
     const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
+    const adminChatId = this.env.TELEGRAM_CHAT_ID ?? "";
+
+    if (!isAuthorizedChat(chatId, adminChatId)) {
+      safeLog("warn", "Rejected Telegram command from unauthorized chat");
+      // If a friend sends /start in a private chat, forward an approval prompt to the admin
+      // (never grants admin access or auto-subscribes without explicit owner approval).
+      if (cmd === "/start" && adminChatId) {
+        const strChatId = String(chatId);
+        const alreadySub = this.store.getSubscribers().some((s) => s.chatId === strChatId);
+        if (alreadySub) {
+          await sendTelegramMessage(
+            botToken,
+            strChatId,
+            "✅ You are already subscribed to <b>Avengers: Doomsday</b> alerts on Star Cineplex!"
+          );
+        } else {
+          const sender = update?.message?.from ?? update?.message?.chat;
+          const displayName = [sender?.first_name, sender?.last_name]
+            .filter(Boolean)
+            .join(" ")
+            .trim() || "Friend";
+          const handle = sender?.username ? ` (@${sender.username})` : "";
+          const safeArgName = displayName.replace(/\s+/g, "_").slice(0, 24);
+
+          await sendTelegramMessage(
+            botToken,
+            adminChatId,
+            `👤 <b>New Alert Access Request</b>\n\n` +
+              `<b>From:</b> ${escapeHtml(displayName)}${escapeHtml(handle)}\n\n` +
+              `To approve them for movie alerts, send:\n` +
+              `<code>/adduser ${escapeHtml(strChatId)} ${escapeHtml(safeArgName)}</code>`
+          );
+          await sendTelegramMessage(
+            botToken,
+            strChatId,
+            `👋 Access request sent to the bot owner. Once approved, you'll automatically receive <b>Avengers: Doomsday</b> ticket alerts!`
+          );
+        }
+      }
+      return { ok: false, ignored: true };
+    }
+
     const authChat = String(chatId);
     let reply = "";
 
@@ -768,6 +838,55 @@ export class SentinelMonitor extends DurableObject<Env> {
       }
       case "/movies": {
         reply = renderMoviesCommand(this.store.getMonitoredMovies());
+        break;
+      }
+      case "/subscribers": {
+        const subs = this.store.getSubscribers();
+        if (subs.length === 0) {
+          reply =
+            `👥 <b>Alert Subscribers</b>\n\n` +
+            `Only you (admin) are currently receiving alerts.\n\n` +
+            `Have a friend tap <b>Start</b> on this bot, then approve them with <code>/adduser &lt;id&gt; [name]</code>.`;
+        } else {
+          const lines = subs
+            .map(
+              (s) =>
+                `• <b>${escapeHtml(s.label)}</b> — <code>${escapeHtml(s.chatId)}</code>`
+            )
+            .join("\n");
+          reply =
+            `👥 <b>Alert Subscribers (${subs.length})</b>\n\n` +
+            `${lines}\n\n` +
+            `Remove someone anytime with: <code>/removeuser &lt;id&gt;</code>`;
+        }
+        break;
+      }
+      case "/adduser": {
+        if (!arg || !/^-?\d{5,20}$/.test(arg)) {
+          reply = `❌ Usage: <code>/adduser &lt;numeric_chat_id&gt; [name]</code>`;
+        } else if (arg === adminChatId) {
+          reply = `ℹ️ You are already the bot admin and always receive all alerts.`;
+        } else {
+          const label = parts.slice(2).join(" ").trim() || `User ${arg.slice(-4)}`;
+          this.store.addSubscriber(arg, label);
+          await sendTelegramMessage(
+            botToken,
+            arg,
+            `✅ <b>Approved!</b> You will now automatically receive instant <b>Avengers: Doomsday</b> alerts when tickets drop on Star Cineplex.`
+          );
+          reply = `✅ Added <b>${escapeHtml(label)}</b> (<code>${escapeHtml(arg)}</code>) to movie alerts.`;
+        }
+        break;
+      }
+      case "/removeuser": {
+        if (!arg || !/^-?\d{5,20}$/.test(arg)) {
+          reply = `❌ Usage: <code>/removeuser &lt;numeric_chat_id&gt;</code>`;
+        } else {
+          const removed = this.store.removeSubscriber(arg);
+          reply = removed
+            ? `🗑️ Removed subscriber <code>${escapeHtml(arg)}</code>.`
+            : `ℹ️ Subscriber <code>${escapeHtml(arg)}</code> was not found.`;
+        }
         break;
       }
       case "/pause": {

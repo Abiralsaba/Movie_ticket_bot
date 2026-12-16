@@ -121,6 +121,12 @@ export class SentinelStorage {
         halls_json TEXT NOT NULL,
         updated_at INTEGER NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS subscribers (
+        chat_id TEXT PRIMARY KEY,
+        label TEXT NOT NULL,
+        added_at TEXT NOT NULL
+      );
     `);
 
     const now = new Date().toISOString();
@@ -505,5 +511,36 @@ export class SentinelStorage {
       .exec(`SELECT COUNT(*) AS cnt FROM detected_events`)
       .one() as { cnt: number };
     return Number(row.cnt ?? 0);
+  }
+
+  getSubscribers(): Array<{ chatId: string; label: string; addedAt: string }> {
+    const rows = this.sql
+      .exec(`SELECT chat_id, label, added_at FROM subscribers ORDER BY added_at ASC`)
+      .toArray() as Array<{ chat_id: string; label: string; added_at: string }>;
+    return rows.map((r) => ({
+      chatId: r.chat_id,
+      label: r.label,
+      addedAt: r.added_at,
+    }));
+  }
+
+  addSubscriber(chatId: string, label: string, addedAt: string = new Date().toISOString()): void {
+    this.sql.exec(
+      `INSERT INTO subscribers (chat_id, label, added_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(chat_id) DO UPDATE SET label = excluded.label`,
+      chatId,
+      label.slice(0, 80),
+      addedAt
+    );
+  }
+
+  removeSubscriber(chatId: string): boolean {
+    const existing = this.sql
+      .exec(`SELECT 1 FROM subscribers WHERE chat_id = ?`, chatId)
+      .toArray();
+    if (existing.length === 0) return false;
+    this.sql.exec(`DELETE FROM subscribers WHERE chat_id = ?`, chatId);
+    return true;
   }
 }
