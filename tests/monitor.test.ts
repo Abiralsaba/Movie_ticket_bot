@@ -190,16 +190,22 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(startBody.initialScan.eventsEnqueued).toBe(1);
     expect(mock.sentTelegramPayloads).toHaveLength(1);
 
-    // Transition to Now Showing -> should send exactly 1 NOW_SHOWING alert
+    // Transition to Now Showing -> should send 4 back-to-back urgent buzzes (ALERT 1/4 .. 4/4)
+    // for the single deduplicated NOW_SHOWING event!
     mock.nowShowing = true;
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id);
     const ran1 = await runDurableObjectAlarm(stub);
     expect(ran1).toBe(true);
-    expect(mock.sentTelegramPayloads.some((p) => p.text.includes("DOOMSDAY IS NOW SHOWING!"))).toBe(true);
+    const nowShowingMsgs = mock.sentTelegramPayloads.filter((p) =>
+      p.text.includes("DOOMSDAY IS NOW SHOWING!")
+    );
+    expect(nowShowingMsgs).toHaveLength(4);
+    expect(nowShowingMsgs[0]?.text).toContain("ALERT 1/4");
+    expect(nowShowingMsgs[3]?.text).toContain("ALERT 4/4");
     const countAfterRelease = mock.sentTelegramPayloads.length;
 
-    // Verify persistent deduplication in SQLite across repeated alarms (survives restart/redeploy)
+    // Verify persistent deduplication in SQLite across repeated alarms (ZERO extra messages on next tick!)
     const ran2 = await runDurableObjectAlarm(stub);
     expect(ran2).toBe(true);
     expect(mock.sentTelegramPayloads).toHaveLength(countAfterRelease);

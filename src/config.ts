@@ -69,6 +69,18 @@ export function getRuntimeSettings(env: Env) {
     20,
     DEFAULT_FAILURE_ALERT_THRESHOLD
   );
+  const urgentAlertBurstCount = clampInt(
+    Number(env.URGENT_ALERT_BURST_COUNT ?? 4),
+    1,
+    5,
+    4
+  );
+  const urgentAlertBurstDelayMs = clampInt(
+    Number(env.URGENT_ALERT_BURST_DELAY_MS ?? 2000),
+    0,
+    5000,
+    2000
+  );
   return {
     appVersion: env.APP_VERSION || "1.0.0",
     orgId: env.STARCINEPLEX_ORG_ID || DEFAULT_ORG_ID,
@@ -77,6 +89,8 @@ export function getRuntimeSettings(env: Env) {
     primaryIntervalSec: primary,
     catalogueIntervalSec: catalogue,
     failureAlertThreshold: failureThreshold,
+    urgentAlertBurstCount,
+    urgentAlertBurstDelayMs,
   };
 }
 

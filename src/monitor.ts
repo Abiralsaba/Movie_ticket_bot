@@ -43,6 +43,12 @@ import type {
 import { computeBackoffMs, safeLog, sha256Hex } from "./utils.ts";
 
 const PRIMARY_SOURCE_NAME = "starcineplex-api";
+const URGENT_BURST_EVENTS = new Set(["NOW_SHOWING", "ADVANCE_BOOKING", "BOOKING_AVAILABLE"]);
+
+function sleepMs(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export class SentinelMonitor extends DurableObject<Env> {
   private readonly store: SentinelStorage;
@@ -392,13 +398,28 @@ export class SentinelMonitor extends DurableObject<Env> {
       const buttons: InlineButton[] = item.buttonsJson
         ? (JSON.parse(item.buttonsJson) as InlineButton[])
         : [];
-      const result = await sendTelegramMessage(botToken, chatId, item.text, buttons);
+      const isUrgent = URGENT_BURST_EVENTS.has(item.eventType);
+      const totalBuzzes = isUrgent ? this.settings.urgentAlertBurstCount : 1;
+      const firstText =
+        totalBuzzes > 1 ? `🔔 <b>ALERT 1/${totalBuzzes}</b>\n\n${item.text}` : item.text;
+      const result = await sendTelegramMessage(botToken, chatId, firstText, buttons);
 
       if (result.ok) {
+        // Send follow-up back-to-back alerts for high-priority release/ticket drops
+        // while keeping a single deduplicated logical event in SQLite.
+        for (let buzz = 2; buzz <= totalBuzzes; buzz++) {
+          await sleepMs(this.settings.urgentAlertBurstDelayMs);
+          const followUp = `🔔 <b>ALERT ${buzz}/${totalBuzzes} — HURRY!</b>\n\n${item.text}`;
+          await sendTelegramMessage(botToken, chatId, followUp, buttons);
+        }
+
         const sentIso = new Date().toISOString();
         this.store.markOutboxSent(item.id, sentIso);
         const metrics = this.store.getMetrics();
-        metrics.lastNotificationStatus = `SENT (${item.eventType}) at ${sentIso}`;
+        metrics.lastNotificationStatus =
+          totalBuzzes > 1
+            ? `SENT (${item.eventType} x${totalBuzzes}) at ${sentIso}`
+            : `SENT (${item.eventType}) at ${sentIso}`;
         this.store.saveMetrics(metrics);
         sent++;
       } else {
