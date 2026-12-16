@@ -559,7 +559,7 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
       for (const [k, v] of fresh.venues) opts.venueLookup.venues.set(k, v);
       for (const [k, v] of fresh.halls) opts.venueLookup.halls.set(k, v);
     } catch {
-      // Keep fallback branch names rather than failing the scan
+      void 0;
     }
   }
 
