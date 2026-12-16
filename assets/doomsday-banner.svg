@@ -229,10 +229,10 @@
     <text x="450" y="106" class="title" font-size="34" fill="#f0fdf4" filter="url(#glow)">AVENGERS: DOOMSDAY</text>
     <text x="450" y="132" class="sub" fill="#4ade80">RELEASE DATE · DEC 18, 2026</text>
 
-    <!-- Countdown Box -->
+    <!-- Release Status Box -->
     <rect x="278" y="150" width="344" height="66" rx="8" fill="#052e16" stroke="#22c55e" stroke-width="1.5"/>
-    <text x="450" y="170" class="sub" font-size="10" fill="#86efac">COUNTDOWN TO RELEASE (DHAKA TIME)</text>
-    <text x="450" y="196" class="cd" fill="#f0fdf4">01<tspan fill="#4ade80">D</tspan> <tspan class="blink" fill="#4ade80">:</tspan> 04<tspan fill="#4ade80">H</tspan> <tspan class="blink" fill="#4ade80">:</tspan> 01<tspan fill="#4ade80">M</tspan></text>
+    <text x="450" y="170" class="sub" font-size="10" fill="#86efac">STAR CINEPLEX · INSTANT TELEGRAM ALERTS</text>
+    <text x="450" y="196" class="cd" fill="#f0fdf4"><tspan class="blink" fill="#4ade80">●</tspan> DEC 18, 2026 <tspan class="blink" fill="#4ade80">●</tspan></text>
   </g>
 
   <!-- Animated Green Radar Sweep Bar -->

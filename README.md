@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://cineplex-sentinel.rabidhabir1122.workers.dev/banner.svg" alt="Avengers: Doomsday Live Countdown & Ticket Alert Bot" width="100%" />
+  <img src="./assets/doomsday-banner.svg" alt="Avengers: Doomsday Ticket Alert Bot" width="100%" />
 </p>
 
 <p align="center">

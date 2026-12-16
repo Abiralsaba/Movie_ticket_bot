@@ -29,7 +29,7 @@ This guide takes you from zero to 24/7 cloud monitoring on Cloudflare Workers Fr
 
 1. **Install dependencies:**
    ```bash
-   cd /Users/abiralsaba/Documents/Movie_bot
+   cd Movie_ticket_bot
    npm install
    ```
 2. **Verify TypeScript & run all 31 automated tests:**
