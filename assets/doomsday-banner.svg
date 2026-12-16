@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 230" width="800" height="230" role="img" aria-label="Avengers: Doomsday Ticket Monitor">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050b07"/>
+      <stop offset="50%" stop-color="#081a10"/>
+      <stop offset="100%" stop-color="#040906"/>
+    </linearGradient>
+    <linearGradient id="doomGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#16a34a" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#4ade80" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#16a34a" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .bin { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; fill: #22c55e; }
+      .title { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 800; letter-spacing: 3px; }
+      .sub { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; letter-spacing: 2px; }
+      @keyframes fall1 { 0% { transform: translateY(-20px); opacity: 0; } 20% { opacity: 0.35; } 80% { opacity: 0.35; } 100% { transform: translateY(240px); opacity: 0; } }
+      @keyframes fall2 { 0% { transform: translateY(-40px); opacity: 0; } 25% { opacity: 0.28; } 80% { opacity: 0.28; } 100% { transform: translateY(250px); opacity: 0; } }
+      @keyframes pulseEye { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
+      @keyframes blinkDot { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+      @keyframes sweep { 0% { transform: translateX(-260px); } 100% { transform: translateX(860px); } }
+      @keyframes floatHero { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+      .rainA { animation: fall1 5.5s linear infinite; }
+      .rainB { animation: fall2 7.2s linear infinite; }
+      .rainC { animation: fall1 6.4s linear infinite 1.8s; }
+      .rainD { animation: fall2 5.9s linear infinite 3.1s; }
+      .eye { animation: pulseEye 2.2s ease-in-out infinite; }
+      .dot { animation: blinkDot 1.2s steps(2, end) infinite; }
+      .scan { animation: sweep 3.6s linear infinite; }
+      .hero { animation: floatHero 3.2s ease-in-out infinite; }
+    </style>
+  </defs>
+
+  <!-- Frame & Background -->
+  <rect width="800" height="230" rx="14" fill="url(#bg)"/>
+  <rect x="2" y="2" width="796" height="226" rx="12" fill="none" stroke="#166534" stroke-width="1.5"/>
+
+  <!-- Subtle Pixel Grid -->
+  <g stroke="#14532d" stroke-opacity="0.22" stroke-width="1">
+    <line x1="0" y1="38" x2="800" y2="38"/>
+    <line x1="0" y1="76" x2="800" y2="76"/>
+    <line x1="0" y1="114" x2="800" y2="114"/>
+    <line x1="0" y1="152" x2="800" y2="152"/>
+    <line x1="0" y1="190" x2="800" y2="190"/>
+  </g>
+
+  <!-- Animated Binary Rain ("DOOM" in ASCII binary) -->
+  <g opacity="0.9">
+    <text x="34" y="0" class="bin rainA">01000100</text>
+    <text x="158" y="0" class="bin rainB">01001111</text>
+    <text x="278" y="0" class="bin rainC">01001111</text>
+    <text x="412" y="0" class="bin rainD">01001101</text>
+    <text x="535" y="0" class="bin rainA">10110010</text>
+    <text x="650" y="0" class="bin rainC">01000100</text>
+    <text x="725" y="0" class="bin rainB">00110001</text>
+  </g>
+
+  <!-- LEFT: Pixel-Art Doctor Doom (Emerald Hood + Steel Mask) -->
+  <g class="hero" transform="translate(54, 48)">
+    <!-- Hood outer (emerald) -->
+    <rect x="24" y="0" width="56" height="8" fill="#15803d"/>
+    <rect x="16" y="8" width="72" height="8" fill="#166534"/>
+    <rect x="8" y="16" width="88" height="16" fill="#15803d"/>
+    <rect x="8" y="32" width="16" height="64" fill="#166534"/>
+    <rect x="80" y="32" width="16" height="64" fill="#166534"/>
+    <rect x="0" y="96" width="104" height="24" fill="#14532d"/>
+    <!-- Gold cloak clasps -->
+    <rect x="16" y="104" width="12" height="10" fill="#eab308"/>
+    <rect x="76" y="104" width="12" height="10" fill="#eab308"/>
+    <!-- Inner shadow -->
+    <rect x="24" y="16" width="56" height="80" fill="#052e16"/>
+    <!-- Steel faceplate -->
+    <rect x="30" y="26" width="44" height="58" fill="#94a3b8"/>
+    <rect x="34" y="22" width="36" height="8" fill="#cbd5e1"/>
+    <rect x="34" y="84" width="36" height="8" fill="#64748b"/>
+    <!-- Mask brow & nose ridge -->
+    <rect x="30" y="38" width="44" height="4" fill="#475569"/>
+    <rect x="50" y="38" width="4" height="24" fill="#64748b"/>
+    <!-- Glowing Doom eyes -->
+    <rect x="36" y="46" width="12" height="6" fill="#0f172a"/>
+    <rect x="56" y="46" width="12" height="6" fill="#0f172a"/>
+    <rect x="38" y="47" width="8" height="4" fill="#4ade80" filter="url(#glow)" class="eye"/>
+    <rect x="58" y="47" width="8" height="4" fill="#4ade80" filter="url(#glow)" class="eye"/>
+    <!-- Mouth grille -->
+    <rect x="36" y="68" width="32" height="10" fill="#334155"/>
+    <rect x="40" y="70" width="4" height="6" fill="#0f172a"/>
+    <rect x="48" y="70" width="4" height="6" fill="#0f172a"/>
+    <rect x="56" y="70" width="4" height="6" fill="#0f172a"/>
+    <rect x="64" y="70" width="2" height="6" fill="#0f172a"/>
+  </g>
+
+  <!-- RIGHT: Pixel-Art Hero Icons (Cap Shield + Arc Reactor + Avengers A) -->
+  <g class="hero" transform="translate(646, 52)">
+    <!-- Pixel Avengers "A" -->
+    <rect x="38" y="4" width="18" height="8" fill="#4ade80" filter="url(#glow)"/>
+    <rect x="30" y="12" width="12" height="16" fill="#22c55e"/>
+    <rect x="52" y="12" width="12" height="16" fill="#22c55e"/>
+    <rect x="22" y="28" width="12" height="24" fill="#22c55e"/>
+    <rect x="60" y="28" width="12" height="24" fill="#22c55e"/>
+    <rect x="14" y="52" width="12" height="24" fill="#16a34a"/>
+    <rect x="68" y="52" width="12" height="24" fill="#16a34a"/>
+    <!-- Crossbar arrow -->
+    <rect x="28" y="48" width="48" height="10" fill="#86efac" filter="url(#glow)"/>
+    <rect x="76" y="44" width="8" height="18" fill="#4ade80"/>
+    <!-- Mini Pixel Shield (bottom-left) -->
+    <g transform="translate(8, 92)">
+      <rect x="4" y="0" width="16" height="4" fill="#ef4444"/>
+      <rect x="0" y="4" width="24" height="16" fill="#ef4444"/>
+      <rect x="4" y="20" width="16" height="4" fill="#ef4444"/>
+      <rect x="4" y="4" width="16" height="16" fill="#f8fafc"/>
+      <rect x="8" y="8" width="8" height="8" fill="#2563eb"/>
+      <rect x="10" y="10" width="4" height="4" fill="#f8fafc"/>
+    </g>
+    <!-- Mini Pixel Arc Reactor (bottom-right) -->
+    <g transform="translate(56, 92)">
+      <rect x="4" y="0" width="16" height="24" fill="#0ea5e9" opacity="0.5"/>
+      <rect x="0" y="4" width="24" height="16" fill="#38bdf8" opacity="0.7"/>
+      <rect x="6" y="6" width="12" height="12" fill="#e0f2fe" filter="url(#glow)" class="eye"/>
+    </g>
+  </g>
+
+  <!-- CENTER: Pixel HUD Typography -->
+  <g text-anchor="middle">
+    <text x="400" y="66" class="sub" fill="#86efac">01000100 · STAR CINEPLEX BD · 01001101</text>
+    <text x="400" y="112" class="title" font-size="34" fill="#f0fdf4" filter="url(#glow)">AVENGERS: DOOMSDAY</text>
+    <text x="400" y="142" class="sub" fill="#4ade80">REAL-TIME TICKET RADAR</text>
+
+    <!-- Live Status Pill -->
+    <rect x="275" y="162" width="250" height="30" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.2"/>
+    <circle cx="298" cy="177" r="4.5" fill="#4ade80" class="dot"/>
+    <text x="408" y="181" class="sub" font-size="11" fill="#dcfce7">CHECKING EVERY 30 SEC</text>
+  </g>
+
+  <!-- Animated Green Radar Sweep Line -->
+  <rect x="0" y="218" width="240" height="3" fill="url(#doomGlow)" class="scan"/>
+</svg>

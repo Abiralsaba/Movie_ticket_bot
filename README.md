@@ -1,13 +1,8 @@
-# Cineplex Sentinel — Avengers: Doomsday Ticket Alert Bot
+<p align="center">
+  <img src="./assets/doomsday-banner.svg" alt="Avengers: Doomsday Live Ticket Radar" width="100%" />
+</p>
 
-Real-time 24/7 ticket & release monitor for **Star Cineplex Bangladesh** (`starcineplex.com`), built on Cloudflare Workers + Durable Objects. Checks every 30 seconds and sends instant Telegram alerts the moment **Avengers: Doomsday** goes **Now Showing** or **Advance Booking** opens.
-
-## Get Instant Alerts
-
-👉 **Telegram Bot:** https://t.me/TicketHunter007bot
-
-Open the link and tap **Start**.
-
----
-
-⭐ If this helped you grab seats, drop a star on this repo!
+<p align="center">
+  <b>Get instant Star Cineplex alerts the second Avengers: Doomsday tickets drop 👉 <a href="https://t.me/TicketHunter007bot">t.me/TicketHunter007bot</a> (just tap Start).</b><br/>
+  Built to grab tickets before they sell out — drop a ⭐ on this repo if it helps you!
+</p>
