@@ -1,10 +1,3 @@
-/**
- * Registers the Telegram Bot webhook with a secret token.
- *
- * Usage:
- *   TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... WORKER_URL=https://cineplex-sentinel.<subdomain>.workers.dev npm run setup:webhook
- */
-
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 const WORKER_URL = process.env.WORKER_URL?.replace(/\/+$/, "");
@@ -19,7 +12,7 @@ if (!BOT_TOKEN || !WEBHOOK_SECRET || !WORKER_URL) {
 const webhookUrl = `${WORKER_URL}/telegram/webhook`;
 
 async function main() {
-  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setWebhook`, {
+  const res = await fetch(`https:
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

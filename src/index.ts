@@ -30,7 +30,6 @@ export default {
     const method = request.method.toUpperCase();
     const settings = getRuntimeSettings(env);
 
-    // Public minimal service info
     if (method === "GET" && path === "/") {
       return Response.json({
         service: "Cineplex Sentinel",
@@ -39,7 +38,6 @@ export default {
       });
     }
 
-    // Public animated pixel-art SVG banner with live release countdown (zero DO/SQLite cost)
     if (method === "GET" && path === "/banner.svg") {
       return new Response(renderDoomsdayBannerSvg(), {
         headers: {
@@ -51,13 +49,11 @@ export default {
       });
     }
 
-    // Public minimal health endpoint (no secrets, no chat IDs, no raw website content)
     if (method === "GET" && path === "/health") {
       const stub = getMonitorStub(env);
       return stub.fetch("https://sentinel.internal/internal/health");
     }
 
-    // Telegram webhook (authenticated via secret header)
     if (method === "POST" && path === "/telegram/webhook") {
       const secretHeader = request.headers.get("x-telegram-bot-api-secret-token");
       if (!verifyWebhookSecret(secretHeader, env.TELEGRAM_WEBHOOK_SECRET)) {
@@ -71,7 +67,6 @@ export default {
       });
     }
 
-    // Authenticated administrative endpoints
     const adminRoutes: Record<string, { method: string; internalPath: string }> = {
       "/api/status": { method: "GET", internalPath: "/internal/status" },
       "/api/start": { method: "POST", internalPath: "/internal/start" },

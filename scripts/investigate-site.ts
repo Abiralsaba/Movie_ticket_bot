@@ -1,8 +1,3 @@
-/**
- * Live website & API inspection utility for Star Cineplex Bangladesh.
- * Usage: npm run investigate
- */
-
 const ORG_ID = "0ab00001-0000-0000-0000-000000000001";
 const SLUG = "avengers-doomsday";
 const UA = "CineplexSentinel/1.0 (+https://starcineplex.com/ monitoring)";
@@ -25,14 +20,14 @@ async function probe(label: string, url: string) {
 
 async function main() {
   await probe("HTML Now Showing", "https://starcineplex.com/movies?status=now-showing");
-  await probe("HTML Doomsday", `https://starcineplex.com/movies/${SLUG}`);
+  await probe("HTML Doomsday", `https:
   const ids = await probe(
     "API Listing IDs",
     `https://api.kichole.com/inventory/api/shows/listing-movie-ids?orgId=${ORG_ID}`
   );
   const movie = await probe(
     "API Movie Details",
-    `https://api.kichole.com/catalog/api/movies/${SLUG}`
+    `https:
   );
   const nowShowing = await probe(
     "API Now Showing",
@@ -40,7 +35,7 @@ async function main() {
   );
   const comingSoon = await probe(
     "API Coming Soon",
-    `https://api.kichole.com/catalog/api/movies?orgId=${ORG_ID}&listing=coming-soon`
+    `https:
   );
 
   try {

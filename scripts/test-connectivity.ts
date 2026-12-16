@@ -1,11 +1,3 @@
-/**
- * Connectivity verification script against a running Cineplex Sentinel Worker
- * (local `wrangler dev` or deployed production Worker).
- *
- * Usage:
- *   WORKER_URL=http://127.0.0.1:8787 ADMIN_API_TOKEN=your-secret npm run test:connectivity
- */
-
 const WORKER_URL = (process.env.WORKER_URL ?? "http://127.0.0.1:8787").replace(/\/+$/, "");
 const ADMIN_TOKEN = process.env.ADMIN_API_TOKEN ?? "";
 

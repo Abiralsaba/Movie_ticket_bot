@@ -16,12 +16,6 @@ export interface DerivedState {
   primaryState: MovieStateCode;
 }
 
-/**
- * Derives independent release status and booking availability status from a verified observation.
- * Handles non-exclusive states:
- * - A movie can be Coming Soon / ComingSoon classification while Advance Booking is open (e.g. Dune: Part Three).
- * - A movie can be Now Showing while all current screenings are Sold Out.
- */
 export function deriveMovieState(obs: MovieObservation, nowMs: number = Date.now()): DerivedState {
   const todayYmd = getDhakaTodayYmd(nowMs);
   const activeShows = obs.activeShowtimes;
@@ -31,7 +25,6 @@ export function deriveMovieState(obs: MovieObservation, nowMs: number = Date.now
     return st === "soldout" || st === "sold_out" || (st === "selling" && s.availableSeats <= 0);
   });
 
-  // 1. Release status
   let releaseStatus: ReleaseStatus;
   if (obs.inNowShowingCatalogue || (obs.isNowShowingFlag && !obs.isUpcomingFlag)) {
     releaseStatus = "NOW_SHOWING";
@@ -43,7 +36,6 @@ export function deriveMovieState(obs: MovieObservation, nowMs: number = Date.now
     releaseStatus = "UNKNOWN";
   }
 
-  // 2. Booking status (independent of release status)
   let bookingStatus: BookingStatus;
   const isBeforeRelease =
     normalizeText(obs.releaseClassification) === "comingsoon" ||
@@ -56,16 +48,15 @@ export function deriveMovieState(obs: MovieObservation, nowMs: number = Date.now
         ? "ADVANCE_BOOKING_OPEN"
         : "BOOKING_AVAILABLE";
   } else if (soldOutShows.length > 0) {
-    // Active Selling/SoldOut shows exist, with zero bookable seats remaining
+
     bookingStatus = "SOLD_OUT";
   } else if (activeShows.length > 0) {
-    // Published, Scheduled, or counter-only shows exist — tickets are NOT live online yet
+
     bookingStatus = "SHOWTIMES_PUBLISHED";
   } else {
     bookingStatus = "UNAVAILABLE";
   }
 
-  // 3. Primary summary state (highest-priority actionable state)
   let primaryState: MovieStateCode;
   if (bookingStatus === "ADVANCE_BOOKING_OPEN") {
     primaryState = "ADVANCE_BOOKING_OPEN";
@@ -131,9 +122,6 @@ export function buildMovieSnapshot(
   };
 }
 
-/**
- * Checks whether the core movie state meaningfully changed (used to avoid redundant SQLite writes).
- */
 export function hasSnapshotMateriallyChanged(
   prev: MovieSnapshot | null,
   next: MovieSnapshot

@@ -39,7 +39,6 @@ function installFetchMock(initial: Partial<MockControl> = {}): MockControl {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
 
-    // Telegram API mock
     if (url.startsWith("https://api.telegram.org/")) {
       if (state.telegramFail) {
         return new Response(
@@ -51,7 +50,7 @@ function installFetchMock(initial: Partial<MockControl> = {}): MockControl {
         try {
           state.sentTelegramPayloads.push(JSON.parse(init.body));
         } catch {
-          // ignore
+
         }
       }
       return new Response(
@@ -60,7 +59,6 @@ function installFetchMock(initial: Partial<MockControl> = {}): MockControl {
       );
     }
 
-    // Star Cineplex / Kichole API mock
     if (url.startsWith("https://api.kichole.com/")) {
       if (state.apiStatus && state.apiStatus >= 400) {
         const headers: Record<string, string> = { "Content-Type": "text/plain" };
@@ -191,8 +189,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(startBody.initialScan.eventsEnqueued).toBe(1);
     expect(mock.sentTelegramPayloads).toHaveLength(1);
 
-    // Transition to Now Showing -> should send 4 back-to-back urgent buzzes (ALERT 1/4 .. 4/4)
-    // for the single deduplicated NOW_SHOWING event!
     mock.nowShowing = true;
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id);
@@ -206,12 +202,10 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(nowShowingMsgs[3]?.text).toContain("ALERT 4/4");
     const countAfterRelease = mock.sentTelegramPayloads.length;
 
-    // Verify persistent deduplication in SQLite across repeated alarms (ZERO extra messages on next tick!)
     const ran2 = await runDurableObjectAlarm(stub);
     expect(ran2).toBe(true);
     expect(mock.sentTelegramPayloads).toHaveLength(countAfterRelease);
 
-    // Pause and resume monitoring
     const pauseRes = await SELF.fetch("https://sentinel.test/api/pause", {
       method: "POST",
       headers: ADMIN_AUTH,
@@ -243,7 +237,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(statusBefore.metrics.lastNotificationStatus).toContain("RETRYING");
     expect(mock.sentTelegramPayloads).toHaveLength(0);
 
-    // Recover Telegram and fast-forward outbox next_attempt_at so next alarm flushes it
     mock.telegramFail = false;
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id) as DurableObjectStub<SentinelMonitor>;
@@ -273,7 +266,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id) as DurableObjectStub<SentinelMonitor>;
 
-    // Force an unexpected synchronous throw inside executeScan during an alarm
     await runInDurableObject(stub, async (instance) => {
       const spy = vi
         .spyOn(instance, "executeScan")
@@ -288,7 +280,7 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
       scheduledAlarmAt: string | null;
       metrics: { nextCheckAt: string | null };
     };
-    // Alarm MUST still be scheduled despite the unexpected crash
+
     expect(status.scheduledAlarmAt).not.toBeNull();
     expect(status.metrics.nextCheckAt).not.toBeNull();
   });
@@ -300,7 +292,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
       headers: ADMIN_AUTH,
     });
 
-    // Inject upstream 503 failure on next alarm
     mock.apiStatus = 503;
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id);
@@ -330,7 +321,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(rlStatus.sources[0]?.status).toBe("RATE_LIMITED");
     expect(rlStatus.sources[0]?.suspended).toBe(false);
 
-    // Now simulate HTTP 403 block -> must suspend polling & alert immediately
     mock.apiStatus = 403;
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id);
@@ -347,7 +337,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
   it("20. rejects unauthorized Telegram webhooks and chat IDs, accepts authorized commands", async () => {
     const mock = installFetchMock({ nowShowing: false });
 
-    // Wrong secret header -> 401
     const badSecret = await SELF.fetch("https://sentinel.test/telegram/webhook", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": "wrong" },
@@ -355,7 +344,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     });
     expect(badSecret.status).toBe(401);
 
-    // Valid secret header, unauthorized chat ID -> rejected
     const badUser = await SELF.fetch("https://sentinel.test/telegram/webhook", {
       method: "POST",
       headers: {
@@ -368,7 +356,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(badUserJson.ok).toBe(false);
     expect(badUserJson.ignored).toBe(true);
 
-    // Authorized user sends /interval 45
     const goodCmd = await SELF.fetch("https://sentinel.test/telegram/webhook", {
       method: "POST",
       headers: {
@@ -417,7 +404,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id);
 
-    // 4 consecutive 503 failures (threshold = 3) -> should send exactly ONE failure warning
     mock.apiStatus = 503;
     for (let i = 0; i < 4; i++) {
       await runDurableObjectAlarm(stub);
@@ -427,7 +413,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     );
     expect(failAlerts).toHaveLength(1);
 
-    // Source recovers -> should send exactly ONE recovery alert
     mock.apiStatus = null;
     await runDurableObjectAlarm(stub);
     await runDurableObjectAlarm(stub);
@@ -455,7 +440,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
       expect(res.status).toBe(200);
     }
 
-    // Immediate manual /check succeeds, second /check within 10s is rate-limited
     await sendCmd("/check");
     await sendCmd("/check");
     expect(mock.sentTelegramPayloads.some((p) => p.text.includes("Manual Scan Complete"))).toBe(true);
@@ -480,7 +464,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
         }),
       });
 
-    // 1. Friend sends /start -> rejected from admin control, admin notified with /adduser prompt
     const friendStart = await sendAs(555666777, "/start", "Rafi");
     expect((await friendStart.json()) as { ok: boolean }).toMatchObject({ ok: false, ignored: true });
     expect(
@@ -489,7 +472,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
       )
     ).toBe(true);
 
-    // 2. Admin approves friend & lists subscribers
     await sendAs(999999999, "/adduser 555666777 Rafi");
     await sendAs(999999999, "/subscribers");
     expect(
@@ -503,7 +485,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
       )
     ).toBe(true);
 
-    // 3. Start monitor (STARTUP stays admin-only!), then transition to NOW_SHOWING -> 4x burst to BOTH admin & Rafi
     await SELF.fetch("https://sentinel.test/api/start", { method: "POST", headers: ADMIN_AUTH });
     expect(
       mock.sentTelegramPayloads.some(
@@ -525,7 +506,6 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(adminAlerts).toHaveLength(4);
     expect(friendAlerts).toHaveLength(4);
 
-    // 4. Admin removes friend
     await sendAs(999999999, "/removeuser 555666777");
     expect(
       mock.sentTelegramPayloads.some(

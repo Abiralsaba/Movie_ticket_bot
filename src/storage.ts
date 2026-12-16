@@ -11,10 +11,6 @@ import type {
 
 const SCHEMA_VERSION = 1;
 
-/**
- * Lightweight SQLite-backed persistence layer for the SentinelMonitor Durable Object.
- * Designed for minimal row writes to stay comfortably inside the Cloudflare Free Tier.
- */
 export class SentinelStorage {
   private readonly sql: SqlStorage;
 
@@ -159,7 +155,6 @@ export class SentinelStorage {
        ) VALUES (1, 0, 0, 0, 0, 0)`
     );
 
-    // Safe forward migration for existing databases missing last_success_at
     const cols = this.sql
       .exec(`PRAGMA table_info(health_metrics)`)
       .toArray() as Array<{ name: string }>;
@@ -322,10 +317,6 @@ export class SentinelStorage {
     );
   }
 
-  /**
-   * Atomically records a detected event and enqueues its Telegram notification if its
-   * fingerprint has never been seen before. Returns true if newly enqueued, false if duplicate.
-   */
   recordEventAndEnqueue(
     event: DetectedEvent,
     text: string,
@@ -360,7 +351,6 @@ export class SentinelStorage {
       event.detectedAt
     );
 
-    // Keep detected_events bounded to most recent 500 records
     this.sql.exec(
       `DELETE FROM detected_events WHERE fingerprint NOT IN (
          SELECT fingerprint FROM detected_events ORDER BY detected_at DESC LIMIT 500
@@ -408,7 +398,7 @@ export class SentinelStorage {
       sentAtIso,
       id
     );
-    // Keep outbox bounded to most recent 200 completed entries
+
     this.sql.exec(
       `DELETE FROM notification_outbox
        WHERE status != 'PENDING' AND id NOT IN (

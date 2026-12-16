@@ -43,7 +43,7 @@ describe("Star Cineplex parser & safety checks (live + synthetic fixtures)", () 
     );
     expect(dd.isNowShowing).toBe(false);
     expect(dd.isUpcoming).toBe(true);
-    // Crucial real-data check: bdReleaseMode="coming-soon" suppresses placeholder localReleaseDate
+
     expect(resolveVerifiedBdReleaseDate(dd)).toBeNull();
   });
 

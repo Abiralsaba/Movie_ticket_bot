@@ -477,11 +477,6 @@ export interface ScanResult {
   needsVenueRefresh: boolean;
 }
 
-/**
- * Executes a tiered scan of Star Cineplex's verified public endpoints.
- * Tier 1 (every cycle): listing-movie-ids (~518 B) + movie details (~5.9 KB) + movie shows (~3.4 KB).
- * Tier 2 (every 120s OR immediately on change): full on-sale & coming-soon catalogues for cross-verification.
- */
 export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
   const fetcher = opts.fetcher ?? fetch;
   const nowMs = opts.nowMs ?? Date.now();
@@ -491,7 +486,6 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
 
   const responseTimes: number[] = [];
 
-  // Tier 1: fast listing IDs + movie details in parallel
   const [listingRes, movieRes] = await Promise.all([
     fetchJsonEndpoint<unknown>(urls.apiListingIds, "listing-movie-ids", fetcher),
     fetchJsonEndpoint<unknown>(urls.apiMovieDetails, "movie-details", fetcher),
@@ -505,12 +499,10 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
   let inNowShowingCatalogue = listingIds.onSaleMovieIds.includes(movieId);
   let inComingSoonCatalogue = listingIds.comingSoonMovieIds.includes(movieId);
 
-  // Fetch movie showtimes (Monitor D)
   const showsUrl = buildUrls(opts.orgId, opts.targetSlug, movieId).apiMovieShows!;
   const showsRes = await fetchJsonEndpoint<unknown>(showsUrl, "movie-shows", fetcher);
   responseTimes.push(showsRes.responseTimeMs);
 
-  // Tier 2: full catalogue verification on cadence OR whenever movie appears in Now Showing or leaves Coming Soon
   let disappearedFromComingSoon = false;
   let alternateOnSaleMovie: RawKicholeMovie | null = null;
   const shouldCrossVerify =
@@ -540,8 +532,6 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
   let rawShowsCombined: unknown[] = Array.isArray(showsRes.data) ? [...showsRes.data] : [];
   let targetShowMovieIds = [movieId];
 
-  // Safeguard: if Star Cineplex creates a duplicate on-sale movie record (e.g. "avengers-doomsday-3d"),
-  // also fetch its shows so tickets can never slip past us.
   if (alternateOnSaleMovie) {
     const altShowsUrl = buildUrls(opts.orgId, alternateOnSaleMovie.slug, alternateOnSaleMovie.id).apiMovieShows;
     if (altShowsUrl) {
@@ -553,7 +543,7 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
           targetShowMovieIds.push(alternateOnSaleMovie.id);
         }
       } catch {
-        // Keep primary scan intact even if alternate fetch fails
+
       }
     }
   }

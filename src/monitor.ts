@@ -75,10 +75,6 @@ export class SentinelMonitor extends DurableObject<Env> {
     });
   }
 
-  /**
-   * Durable Object alarm entrypoint — executes one monitoring cycle and guarantees
-   * rescheduling in `finally` so transient failures never silently stop monitoring.
-   */
   override async alarm(): Promise<void> {
     const config = this.store.getConfig();
     if (!config.enabled) {
@@ -147,10 +143,6 @@ export class SentinelMonitor extends DurableObject<Env> {
     return nextIso;
   }
 
-  /**
-   * Executes one monitoring scan against Star Cineplex, updates state & source health,
-   * enqueues any newly detected events, and returns the recommended next delay.
-   */
   async executeScan(options: { forceCatalogue: boolean }): Promise<{
     ok: boolean;
     snapshot: MovieSnapshot | null;
@@ -228,7 +220,6 @@ export class SentinelMonitor extends DurableObject<Env> {
       const nextSnapshot = buildMovieSnapshot(scan.observation, previousSnapshot, nowMs);
       const isInitialScan = !config.initialized;
 
-      // Only write movie_state if first scan or material fields changed (minimizes SQLite writes!)
       if (isInitialScan || hasSnapshotMateriallyChanged(previousSnapshot, nextSnapshot)) {
         this.store.saveMovieSnapshot(nextSnapshot);
       }
@@ -242,7 +233,6 @@ export class SentinelMonitor extends DurableObject<Env> {
         }
       }
 
-      // If source was previously alerting, emit a single recovery notification
       const wasAlerting = health.alertSent;
       if (wasAlerting) {
         const recFp = await sha256Hex(
