@@ -509,7 +509,8 @@ export class SentinelMonitor extends DurableObject<Env> {
     }
 
     if (method === "POST" && path === "/internal/test-notification") {
-      const res = await this.sendTestNotification();
+      const includeSubscribers = url.searchParams.get("all") === "1";
+      const res = await this.sendTestNotification(includeSubscribers);
       return Response.json(res, { status: res.ok ? 200 : 502 });
     }
 
@@ -521,7 +522,8 @@ export class SentinelMonitor extends DurableObject<Env> {
     if (method === "POST" && path === "/internal/simulate") {
       const sendTelegram = url.searchParams.get("notify") !== "0";
       const useBurst = url.searchParams.get("burst") === "1";
-      const res = await this.runSimulation(sendTelegram, useBurst);
+      const includeSubscribers = url.searchParams.get("all") === "1";
+      const res = await this.runSimulation(sendTelegram, useBurst, includeSubscribers);
       return Response.json(res);
     }
 
@@ -578,6 +580,7 @@ export class SentinelMonitor extends DurableObject<Env> {
       sources,
       pendingOutboxCount: this.store.countPendingOutbox(),
       recordedEventsCount: this.store.getEventCount(),
+      subscribersCount: this.store.getSubscribers().length,
       version: this.settings.appVersion,
     };
   }
@@ -661,20 +664,36 @@ export class SentinelMonitor extends DurableObject<Env> {
     };
   }
 
-  private async sendTestNotification() {
+  private async sendTestNotification(includeSubscribers = false) {
     const snapshot = this.store.getMovieSnapshot(this.settings.movieSlug);
     const text = renderTestMessage(snapshot, new Date().toISOString());
-    const result = await sendTelegramMessage(
-      this.env.TELEGRAM_BOT_TOKEN ?? "",
-      this.env.TELEGRAM_CHAT_ID ?? "",
-      text
-    );
+    const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
+    const adminChatId = this.env.TELEGRAM_CHAT_ID ?? "";
+    const result = await sendTelegramMessage(botToken, adminChatId, text);
+
+    let subscribersNotified = 0;
+    let subscribersTotal = 0;
+    if (result.ok && includeSubscribers) {
+      const subs = this.store
+        .getSubscribers()
+        .map((s) => s.chatId)
+        .filter((id) => id !== adminChatId);
+      subscribersTotal = subs.length;
+      const results = await Promise.allSettled(
+        subs.map((subId) => sendTelegramMessage(botToken, subId, text))
+      );
+      subscribersNotified = results.filter((r) => r.status === "fulfilled" && r.value.ok).length;
+    }
+
     const metrics = this.store.getMetrics();
     metrics.lastNotificationStatus = result.ok
-      ? `SENT (TEST) at ${new Date().toISOString()}`
+      ? `SENT (TEST${includeSubscribers ? ` +${subscribersNotified} subs` : ""}) at ${new Date().toISOString()}`
       : `FAILED (TEST): ${result.error ?? "unknown"}`;
     this.store.saveMetrics(metrics);
-    return result;
+    return {
+      ...result,
+      ...(includeSubscribers ? { subscribersNotified, subscribersTotal } : {}),
+    };
   }
 
   /**
@@ -682,7 +701,7 @@ export class SentinelMonitor extends DurableObject<Env> {
    * one logical event (and zero duplicates on repeat), without mutating live movie_state.
    * Any Telegram message sent begins with "TEST".
    */
-  private async runSimulation(sendTelegram: boolean, useBurst = false) {
+  private async runSimulation(sendTelegram: boolean, useBurst = false, includeSubscribers = false) {
     const nowIso = new Date().toISOString();
     const baseObs: MovieObservation = {
       movieId: "sim-movie-id",
@@ -716,22 +735,35 @@ export class SentinelMonitor extends DurableObject<Env> {
     const repeatEvents = await detectEvents(after, after, { isInitialScan: false, isTest: true });
 
     let telegramSentCount = 0;
+    let subscribersNotified = 0;
     if (sendTelegram && firstEvents.length > 0) {
       const rendered = renderEventNotification(firstEvents[0]!, { isTest: true });
       const totalBuzzes = useBurst ? this.settings.urgentAlertBurstCount : 1;
+      const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
+      const adminChatId = this.env.TELEGRAM_CHAT_ID ?? "";
+      const subs = includeSubscribers
+        ? this.store
+            .getSubscribers()
+            .map((s) => s.chatId)
+            .filter((id) => id !== adminChatId)
+        : [];
+
       for (let buzz = 1; buzz <= totalBuzzes; buzz++) {
         if (buzz > 1) await sleepMs(this.settings.urgentAlertBurstDelayMs);
         const text =
           totalBuzzes > 1
             ? `🔔 <b>ALERT ${buzz}/${totalBuzzes}${buzz > 1 ? " — HURRY!" : ""}</b>\n\n${rendered.text}`
             : rendered.text;
-        const r = await sendTelegramMessage(
-          this.env.TELEGRAM_BOT_TOKEN ?? "",
-          this.env.TELEGRAM_CHAT_ID ?? "",
-          text,
-          rendered.buttons
-        );
+        const r = await sendTelegramMessage(botToken, adminChatId, text, rendered.buttons);
         if (r.ok) telegramSentCount++;
+        if (subs.length > 0) {
+          const subRes = await Promise.allSettled(
+            subs.map((subId) => sendTelegramMessage(botToken, subId, text, rendered.buttons))
+          );
+          if (buzz === 1) {
+            subscribersNotified = subRes.filter((x) => x.status === "fulfilled" && x.value.ok).length;
+          }
+        }
       }
     }
 
@@ -743,6 +775,7 @@ export class SentinelMonitor extends DurableObject<Env> {
       fingerprint: firstEvents[0]?.fingerprint ?? null,
       telegramSent: telegramSentCount > 0,
       telegramSentCount,
+      ...(includeSubscribers ? { subscribersNotified } : {}),
     };
   }
 
@@ -916,7 +949,15 @@ export class SentinelMonitor extends DurableObject<Env> {
         break;
       }
       case "/test": {
-        const res = await this.sendTestNotification();
+        const includeAll = arg?.toLowerCase() === "all";
+        const res = await this.sendTestNotification(includeAll);
+        if (includeAll && res.ok) {
+          await sendTelegramMessage(
+            botToken,
+            authChat,
+            `📣 Broadcast TEST sent to you + <b>${res.subscribersNotified ?? 0}/${res.subscribersTotal ?? 0}</b> subscriber(s).`
+          );
+        }
         return { ok: res.ok, command: "/test" };
       }
       case "/interval": {
