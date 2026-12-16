@@ -1,0 +1,801 @@
+import { DurableObject } from "cloudflare:workers";
+import {
+  clampInt,
+  getRuntimeSettings,
+  MANUAL_CHECK_COOLDOWN_MS,
+  MAX_OUTBOX_ATTEMPTS,
+  MAX_PRIMARY_INTERVAL_SEC,
+  MIN_PRIMARY_INTERVAL_SEC,
+  SITE_BASE_URL,
+  VENUE_CACHE_TTL_MS,
+} from "./config.ts";
+import {
+  fetchVenueAndHallLookup,
+  runConnectivityProbe,
+  scanStarCineplex,
+  SourceFetchError,
+} from "./starcineplex.ts";
+import {
+  buildMovieSnapshot,
+  detectEvents,
+  formatStatusLabel,
+  hasSnapshotMateriallyChanged,
+} from "./state-machine.ts";
+import { SentinelStorage } from "./storage.ts";
+import {
+  isAuthorizedChat,
+  renderEventNotification,
+  renderHealthCommand,
+  renderHelpCommand,
+  renderMoviesCommand,
+  renderStartCommand,
+  renderStatusCommand,
+  renderTestMessage,
+  sendTelegramMessage,
+} from "./telegram.ts";
+import type {
+  DetectedEvent,
+  Env,
+  InlineButton,
+  MovieObservation,
+  MovieSnapshot,
+} from "./types.ts";
+import { computeBackoffMs, safeLog, sha256Hex } from "./utils.ts";
+
+const PRIMARY_SOURCE_NAME = "starcineplex-api";
+
+export class SentinelMonitor extends DurableObject<Env> {
+  private readonly store: SentinelStorage;
+  private readonly settings: ReturnType<typeof getRuntimeSettings>;
+  private isScanning = false;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.settings = getRuntimeSettings(env);
+    this.store = new SentinelStorage(ctx.storage.sql);
+    this.store.initialize({
+      movieSlug: this.settings.movieSlug,
+      movieTitle: this.settings.movieTitle,
+      primaryIntervalSec: this.settings.primaryIntervalSec,
+      catalogueIntervalSec: this.settings.catalogueIntervalSec,
+      failureAlertThreshold: this.settings.failureAlertThreshold,
+    });
+  }
+
+  /**
+   * Durable Object alarm entrypoint — executes one monitoring cycle and guarantees
+   * rescheduling in `finally` so transient failures never silently stop monitoring.
+   */
+  override async alarm(): Promise<void> {
+    const config = this.store.getConfig();
+    if (!config.enabled) {
+      safeLog("info", "Alarm fired while monitoring is paused; skipping scan");
+      return;
+    }
+
+    let nextDelayMs = config.primaryIntervalSec * 1000;
+    let keepScheduling = true;
+
+    try {
+      const health = this.store.getSourceHealth(PRIMARY_SOURCE_NAME);
+      if (health.suspended) {
+        safeLog("warn", "Primary source is suspended due to access restriction; flushing outbox only");
+        await this.flushOutbox();
+        keepScheduling = this.store.countPendingOutbox() > 0;
+        nextDelayMs = 60_000;
+        return;
+      }
+
+      const cycle = await this.executeScan({ forceCatalogue: false });
+      nextDelayMs = cycle.nextDelayMs;
+      keepScheduling = !cycle.suspended;
+    } catch (err) {
+      safeLog("error", "Unhandled exception in alarm cycle", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      try {
+        const metrics = this.store.getMetrics();
+        nextDelayMs = computeBackoffMs(
+          Math.max(1, metrics.consecutiveFailures + 1),
+          config.primaryIntervalSec * 1000
+        );
+      } catch {
+        nextDelayMs = config.primaryIntervalSec * 1000;
+      }
+    } finally {
+      try {
+        await this.flushOutbox();
+      } catch (err) {
+        safeLog("error", "Outbox flush failed inside alarm finally", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+
+      const latestCfg = this.store.getConfig();
+      const pendingOutbox = this.store.countPendingOutbox();
+      if (latestCfg.enabled && (keepScheduling || pendingOutbox > 0)) {
+        const clampedDelay = Math.max(5_000, nextDelayMs);
+        await this.scheduleNextAlarm(clampedDelay);
+      } else {
+        const metrics = this.store.getMetrics();
+        metrics.nextCheckAt = null;
+        this.store.saveMetrics(metrics);
+      }
+    }
+  }
+
+  private async scheduleNextAlarm(delayMs: number): Promise<string> {
+    const nextMs = Date.now() + delayMs;
+    await this.ctx.storage.setAlarm(nextMs);
+    const nextIso = new Date(nextMs).toISOString();
+    const metrics = this.store.getMetrics();
+    metrics.nextCheckAt = nextIso;
+    this.store.saveMetrics(metrics);
+    return nextIso;
+  }
+
+  /**
+   * Executes one monitoring scan against Star Cineplex, updates state & source health,
+   * enqueues any newly detected events, and returns the recommended next delay.
+   */
+  async executeScan(options: { forceCatalogue: boolean }): Promise<{
+    ok: boolean;
+    snapshot: MovieSnapshot | null;
+    eventsEnqueued: number;
+    nextDelayMs: number;
+    suspended: boolean;
+    error?: string;
+  }> {
+    const config = this.store.getConfig();
+    if (this.isScanning) {
+      return {
+        ok: true,
+        snapshot: this.store.getMovieSnapshot(this.settings.movieSlug),
+        eventsEnqueued: 0,
+        nextDelayMs: config.primaryIntervalSec * 1000,
+        suspended: false,
+      };
+    }
+
+    this.isScanning = true;
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const metrics = this.store.getMetrics();
+    const health = this.store.getSourceHealth(PRIMARY_SOURCE_NAME);
+
+    try {
+      const movies = this.store.getMonitoredMovies();
+      const target = movies.find((m) => m.slug === this.settings.movieSlug) ?? {
+        slug: this.settings.movieSlug,
+        title: this.settings.movieTitle,
+        movieId: null,
+        enabled: true,
+      };
+
+      const venueCache = this.store.getVenueCache();
+      if (venueCache.venues.size === 0 || nowMs - venueCache.updatedAt > VENUE_CACHE_TTL_MS) {
+        try {
+          const fresh = await fetchVenueAndHallLookup(this.settings.orgId);
+          this.store.saveVenueCache(fresh.venues, fresh.halls, nowMs);
+          venueCache.venues = fresh.venues;
+          venueCache.halls = fresh.halls;
+          config.lastVenueRefreshAt = nowMs;
+        } catch (err) {
+          safeLog("warn", "Venue cache refresh skipped due to error", {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      const includeCatalogues =
+        options.forceCatalogue ||
+        !config.initialized ||
+        nowMs - config.lastCatalogueCheckAt >= config.catalogueIntervalSec * 1000;
+
+      const scan = await scanStarCineplex({
+        orgId: this.settings.orgId,
+        targetSlug: target.slug,
+        targetTitle: target.title,
+        knownMovieId: target.movieId,
+        includeCatalogues,
+        venueLookup: { venues: venueCache.venues, halls: venueCache.halls },
+        nowMs,
+      });
+
+      if (scan.needsVenueRefresh && venueCache.venues.size > 0) {
+        this.store.saveVenueCache(venueCache.venues, venueCache.halls, nowMs);
+        config.lastVenueRefreshAt = nowMs;
+      }
+
+      if (scan.observation.movieId && scan.observation.movieId !== target.movieId) {
+        this.store.updateMovieId(target.slug, scan.observation.movieId, scan.observation.title);
+      }
+
+      const previousSnapshot = this.store.getMovieSnapshot(target.slug);
+      const nextSnapshot = buildMovieSnapshot(scan.observation, previousSnapshot, nowMs);
+      const isInitialScan = !config.initialized;
+
+      // Only write movie_state if first scan or material fields changed (minimizes SQLite writes!)
+      if (isInitialScan || hasSnapshotMateriallyChanged(previousSnapshot, nextSnapshot)) {
+        this.store.saveMovieSnapshot(nextSnapshot);
+      }
+
+      const events = await detectEvents(previousSnapshot, nextSnapshot, { isInitialScan });
+      let eventsEnqueued = 0;
+      for (const evt of events) {
+        const rendered = renderEventNotification(evt);
+        if (this.store.recordEventAndEnqueue(evt, rendered.text, rendered.buttons, nowMs)) {
+          eventsEnqueued++;
+        }
+      }
+
+      // If source was previously alerting, emit a single recovery notification
+      const wasAlerting = health.alertSent;
+      if (wasAlerting) {
+        const recFp = await sha256Hex(
+          `recovery:${PRIMARY_SOURCE_NAME}:${health.lastErrorAt ?? nowIso}`
+        );
+        const recEvent: DetectedEvent = {
+          fingerprint: recFp,
+          movieSlug: target.slug,
+          eventType: "SYSTEM_RECOVERY",
+          summary: "Monitoring recovered successfully",
+          payload: { source: PRIMARY_SOURCE_NAME },
+          detectedAt: nowIso,
+        };
+        const rendered = renderEventNotification(recEvent);
+        if (this.store.recordEventAndEnqueue(recEvent, rendered.text, rendered.buttons, nowMs)) {
+          eventsEnqueued++;
+        }
+      }
+
+      // Update source health (only write when transitioning from unhealthy or first success)
+      if (health.status !== "HEALTHY" || health.consecutiveFailures > 0 || !health.lastSuccessAt) {
+        this.store.saveSourceHealth({
+          sourceName: PRIMARY_SOURCE_NAME,
+          status: "HEALTHY",
+          consecutiveFailures: 0,
+          lastSuccessAt: nowIso,
+          lastErrorAt: health.lastErrorAt,
+          lastErrorMessage: null,
+          nextRetryAt: null,
+          alertSent: false,
+          suspended: false,
+        });
+      }
+
+      // Update metrics & config
+      const prevTotal = metrics.successfulChecks;
+      metrics.totalChecks += 1;
+      metrics.successfulChecks += 1;
+      metrics.consecutiveFailures = 0;
+      metrics.avgResponseTimeMs =
+        prevTotal === 0
+          ? scan.avgResponseTimeMs
+          : Math.round((metrics.avgResponseTimeMs * Math.min(prevTotal, 49) + scan.avgResponseTimeMs) / Math.min(prevTotal + 1, 50));
+      metrics.lastCheckAt = nowIso;
+      metrics.lastSuccessAt = nowIso;
+      this.store.saveMetrics(metrics);
+
+      if (includeCatalogues || !config.initialized) {
+        config.initialized = true;
+        if (includeCatalogues) config.lastCatalogueCheckAt = nowMs;
+        this.store.saveConfig(config);
+      }
+
+      return {
+        ok: true,
+        snapshot: nextSnapshot,
+        eventsEnqueued,
+        nextDelayMs: config.primaryIntervalSec * 1000,
+        suspended: false,
+      };
+    } catch (err) {
+      // IMPORTANT: Never overwrite previous verified movie_state on scan failure!
+      const isSourceErr = err instanceof SourceFetchError;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const kind = isSourceErr ? err.kind : "NETWORK_ERROR";
+      const retryAfterSec = isSourceErr ? err.retryAfterSeconds : null;
+
+      const consecutiveFailures = health.consecutiveFailures + 1;
+      const isBlocked = kind === "BLOCKED";
+      const isRateLimited = kind === "RATE_LIMITED";
+
+      const nextDelayMs = isBlocked
+        ? 0
+        : computeBackoffMs(
+            consecutiveFailures,
+            config.primaryIntervalSec * 1000,
+            10 * 60 * 1000,
+            retryAfterSec
+          );
+      const nextRetryAt = isBlocked ? null : new Date(nowMs + nextDelayMs).toISOString();
+
+      const shouldAlert =
+        !health.alertSent && (isBlocked || consecutiveFailures >= config.failureAlertThreshold);
+
+      const lastVerifiedSuccessAt = metrics.lastSuccessAt ?? health.lastSuccessAt;
+      if (shouldAlert) {
+        const failFp = await sha256Hex(
+          `failure:${PRIMARY_SOURCE_NAME}:${lastVerifiedSuccessAt ?? "never"}:${kind}:${isBlocked ? "blocked" : "threshold"}`
+        );
+        const failEvent: DetectedEvent = {
+          fingerprint: failFp,
+          movieSlug: this.settings.movieSlug,
+          eventType: "SYSTEM_FAILURE",
+          summary: errMsg,
+          payload: {
+            source: isSourceErr ? err.sourceName : PRIMARY_SOURCE_NAME,
+            problem: isBlocked
+              ? `${errMsg}. Automated polling suspended to respect site access controls.`
+              : errMsg,
+            consecutiveFailures,
+            lastSuccessAt: lastVerifiedSuccessAt,
+            nextRetryAt,
+          },
+          detectedAt: nowIso,
+        };
+        const rendered = renderEventNotification(failEvent);
+        this.store.recordEventAndEnqueue(failEvent, rendered.text, rendered.buttons, nowMs);
+      }
+
+      this.store.saveSourceHealth({
+        sourceName: PRIMARY_SOURCE_NAME,
+        status: isBlocked ? "BLOCKED" : isRateLimited ? "RATE_LIMITED" : "ERROR",
+        consecutiveFailures,
+        lastSuccessAt: lastVerifiedSuccessAt,
+        lastErrorAt: nowIso,
+        lastErrorMessage: errMsg.slice(0, 300),
+        nextRetryAt,
+        alertSent: health.alertSent || shouldAlert,
+        suspended: isBlocked,
+      });
+
+      metrics.totalChecks += 1;
+      metrics.failedChecks += 1;
+      metrics.consecutiveFailures = consecutiveFailures;
+      metrics.lastCheckAt = nowIso;
+      this.store.saveMetrics(metrics);
+
+      safeLog("warn", "Star Cineplex scan failed; preserved previous verified state", {
+        kind,
+        consecutiveFailures,
+        suspended: isBlocked,
+        error: errMsg,
+      });
+
+      return {
+        ok: false,
+        snapshot: this.store.getMovieSnapshot(this.settings.movieSlug),
+        eventsEnqueued: shouldAlert ? 1 : 0,
+        nextDelayMs: nextDelayMs || config.primaryIntervalSec * 1000,
+        suspended: isBlocked,
+        error: errMsg,
+      };
+    } finally {
+      this.isScanning = false;
+    }
+  }
+
+  /**
+   * Sends due Telegram notifications from the persistent outbox with controlled backoff.
+   */
+  async flushOutbox(): Promise<{ sent: number; failed: number }> {
+    const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
+    const chatId = this.env.TELEGRAM_CHAT_ID ?? "";
+    const nowMs = Date.now();
+    const due = this.store.getDueOutboxItems(nowMs, 5);
+    let sent = 0;
+    let failed = 0;
+
+    for (const item of due) {
+      const buttons: InlineButton[] = item.buttonsJson
+        ? (JSON.parse(item.buttonsJson) as InlineButton[])
+        : [];
+      const result = await sendTelegramMessage(botToken, chatId, item.text, buttons);
+
+      if (result.ok) {
+        const sentIso = new Date().toISOString();
+        this.store.markOutboxSent(item.id, sentIso);
+        const metrics = this.store.getMetrics();
+        metrics.lastNotificationStatus = `SENT (${item.eventType}) at ${sentIso}`;
+        this.store.saveMetrics(metrics);
+        sent++;
+      } else {
+        const nextAttempts = item.attempts + 1;
+        const terminal = nextAttempts >= MAX_OUTBOX_ATTEMPTS;
+        const backoff = computeBackoffMs(nextAttempts, 15_000, 15 * 60 * 1000, result.retryAfterSeconds);
+        this.store.markOutboxRetry(
+          item.id,
+          nextAttempts,
+          Date.now() + backoff,
+          result.error ?? "Telegram delivery failed",
+          terminal
+        );
+        const metrics = this.store.getMetrics();
+        metrics.lastNotificationStatus = terminal
+          ? `FAILED (${item.eventType}): ${result.error ?? "unknown"}`
+          : `RETRYING (${item.eventType}, attempt ${nextAttempts})`;
+        this.store.saveMetrics(metrics);
+        failed++;
+      }
+    }
+
+    return { sent, failed };
+  }
+
+  /**
+   * Handles internal RPC HTTP requests forwarded from the Worker entrypoint.
+   */
+  override async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method.toUpperCase();
+
+    if (method === "GET" && path === "/internal/health") {
+      const cfg = this.store.getConfig();
+      const health = this.store.getSourceHealth(PRIMARY_SOURCE_NAME);
+      return Response.json({
+        status: health.suspended ? "degraded" : "ok",
+        monitoringEnabled: cfg.enabled,
+        sourceStatus: health.status,
+        version: this.settings.appVersion,
+      });
+    }
+
+    if (method === "GET" && path === "/internal/status") {
+      return Response.json(await this.getDetailedStatus());
+    }
+
+    if (method === "POST" && (path === "/internal/start" || path === "/internal/resume")) {
+      const res = await this.startOrResume(path === "/internal/start");
+      return Response.json(res);
+    }
+
+    if (method === "POST" && path === "/internal/pause") {
+      await this.pauseMonitoring();
+      return Response.json({ ok: true, enabled: false });
+    }
+
+    if (method === "POST" && path === "/internal/check") {
+      const bypassRateLimit = url.searchParams.get("force") === "1";
+      const res = await this.triggerManualCheck(bypassRateLimit);
+      return Response.json(res, { status: res.rateLimited ? 429 : 200 });
+    }
+
+    if (method === "POST" && path === "/internal/test-notification") {
+      const res = await this.sendTestNotification();
+      return Response.json(res, { status: res.ok ? 200 : 502 });
+    }
+
+    if (method === "POST" && path === "/internal/connectivity-test") {
+      const report = await runConnectivityProbe(this.settings.orgId, this.settings.movieSlug);
+      return Response.json(report, { status: report.ok ? 200 : 502 });
+    }
+
+    if (method === "POST" && path === "/internal/simulate") {
+      const sendTelegram = url.searchParams.get("notify") !== "0";
+      const res = await this.runSimulation(sendTelegram);
+      return Response.json(res);
+    }
+
+    if (method === "POST" && path === "/internal/telegram-update") {
+      const payload = (await request.json().catch(() => null)) as {
+        message?: { chat?: { id?: number | string }; text?: string };
+      } | null;
+      const result = await this.handleTelegramUpdate(payload);
+      return Response.json(result);
+    }
+
+    return Response.json({ error: "Not found" }, { status: 404 });
+  }
+
+  private async getDetailedStatus() {
+    const config = this.store.getConfig();
+    const snapshot = this.store.getMovieSnapshot(this.settings.movieSlug);
+    const metrics = this.store.getMetrics();
+    const sources = this.store.getAllSourceHealth();
+    const rawAlarmMs = await this.ctx.storage.getAlarm();
+    const scheduledAlarmAt = rawAlarmMs !== null ? new Date(rawAlarmMs).toISOString() : null;
+    const lastSuccessfulCheckAt = metrics.lastSuccessAt ?? snapshot?.lastSuccessfulCheckAt ?? null;
+    return {
+      monitoringEnabled: config.enabled,
+      primaryIntervalSec: config.primaryIntervalSec,
+      catalogueIntervalSec: config.catalogueIntervalSec,
+      scheduledAlarmAt,
+      movie: snapshot
+        ? {
+            title: snapshot.title,
+            slug: snapshot.slug,
+            primaryState: snapshot.primaryState,
+            releaseStatus: snapshot.releaseStatus,
+            bookingStatus: snapshot.bookingStatus,
+            bdReleaseDate: snapshot.bdReleaseDate,
+            internationalReleaseDate: snapshot.internationalReleaseDate,
+            activeShowtimesCount: snapshot.activeShowtimes.length,
+            branches: snapshot.branches,
+            formats: snapshot.formats,
+            sourceUrl: snapshot.sourceUrl,
+            lastSuccessfulCheckAt,
+            lastStatusChangeAt: snapshot.lastStatusChangeAt,
+          }
+        : null,
+      metrics,
+      sources,
+      pendingOutboxCount: this.store.countPendingOutbox(),
+      recordedEventsCount: this.store.getEventCount(),
+      version: this.settings.appVersion,
+    };
+  }
+
+  private async startOrResume(runImmediateScan: boolean) {
+    const config = this.store.getConfig();
+    config.enabled = true;
+    this.store.saveConfig(config);
+
+    // Clear suspension flag on explicit admin start/resume
+    const health = this.store.getSourceHealth(PRIMARY_SOURCE_NAME);
+    if (health.suspended) {
+      health.suspended = false;
+      health.status = "DEGRADED";
+      this.store.saveSourceHealth(health);
+    }
+
+    let scanResult = null;
+    if (runImmediateScan || !config.initialized) {
+      scanResult = await this.executeScan({ forceCatalogue: true });
+      await this.flushOutbox();
+    }
+
+    let nextCheckAt: string | null = null;
+    if (!scanResult?.suspended || this.store.countPendingOutbox() > 0) {
+      nextCheckAt = await this.scheduleNextAlarm(
+        scanResult?.nextDelayMs ?? config.primaryIntervalSec * 1000
+      );
+    }
+    return {
+      ok: true,
+      enabled: true,
+      nextCheckAt,
+      initialScan: scanResult
+        ? {
+            ok: scanResult.ok,
+            releaseStatus: scanResult.snapshot?.releaseStatus ?? "UNKNOWN",
+            bookingStatus: scanResult.snapshot?.bookingStatus ?? "UNKNOWN",
+            eventsEnqueued: scanResult.eventsEnqueued,
+          }
+        : null,
+    };
+  }
+
+  private async pauseMonitoring(): Promise<void> {
+    const config = this.store.getConfig();
+    config.enabled = false;
+    this.store.saveConfig(config);
+    await this.ctx.storage.deleteAlarm();
+    const metrics = this.store.getMetrics();
+    metrics.nextCheckAt = null;
+    this.store.saveMetrics(metrics);
+  }
+
+  private async triggerManualCheck(bypassRateLimit = false) {
+    const config = this.store.getConfig();
+    const nowMs = Date.now();
+    const elapsed = nowMs - config.lastManualCheckAt;
+    if (!bypassRateLimit && elapsed < MANUAL_CHECK_COOLDOWN_MS) {
+      const waitSec = Math.ceil((MANUAL_CHECK_COOLDOWN_MS - elapsed) / 1000);
+      return {
+        ok: false,
+        rateLimited: true,
+        retryAfterSeconds: waitSec,
+        message: `Please wait ${waitSec}s before running another manual scan.`,
+      };
+    }
+
+    config.lastManualCheckAt = nowMs;
+    this.store.saveConfig(config);
+
+    const scan = await this.executeScan({ forceCatalogue: true });
+    await this.flushOutbox();
+
+    return {
+      ok: scan.ok,
+      rateLimited: false,
+      eventsEnqueued: scan.eventsEnqueued,
+      snapshot: scan.snapshot,
+      error: scan.error,
+    };
+  }
+
+  private async sendTestNotification() {
+    const snapshot = this.store.getMovieSnapshot(this.settings.movieSlug);
+    const text = renderTestMessage(snapshot, new Date().toISOString());
+    const result = await sendTelegramMessage(
+      this.env.TELEGRAM_BOT_TOKEN ?? "",
+      this.env.TELEGRAM_CHAT_ID ?? "",
+      text
+    );
+    const metrics = this.store.getMetrics();
+    metrics.lastNotificationStatus = result.ok
+      ? `SENT (TEST) at ${new Date().toISOString()}`
+      : `FAILED (TEST): ${result.error ?? "unknown"}`;
+    this.store.saveMetrics(metrics);
+    return result;
+  }
+
+  /**
+   * Simulation mode: verifies Coming Soon -> Now Showing transition produces exactly
+   * one logical event (and zero duplicates on repeat), without mutating live movie_state.
+   * Any Telegram message sent begins with "TEST".
+   */
+  private async runSimulation(sendTelegram: boolean) {
+    const nowIso = new Date().toISOString();
+    const baseObs: MovieObservation = {
+      movieId: "sim-movie-id",
+      slug: this.settings.movieSlug,
+      title: this.settings.movieTitle,
+      inNowShowingCatalogue: false,
+      inComingSoonCatalogue: true,
+      isNowShowingFlag: false,
+      isUpcomingFlag: true,
+      bdReleaseMode: "coming-soon",
+      bdReleaseDate: null,
+      internationalReleaseDate: "2026-12-18",
+      releaseClassification: "ComingSoon",
+      formats: ["2D", "3D"],
+      activeShowtimes: [],
+      sourceUrl: `${SITE_BASE_URL}/movies/${this.settings.movieSlug}`,
+      observedAt: nowIso,
+    };
+    const before = buildMovieSnapshot(baseObs, null);
+
+    const afterObs: MovieObservation = {
+      ...baseObs,
+      inNowShowingCatalogue: true,
+      inComingSoonCatalogue: false,
+      isNowShowingFlag: true,
+      isUpcomingFlag: false,
+    };
+    const after = buildMovieSnapshot(afterObs, before);
+
+    const firstEvents = await detectEvents(before, after, { isInitialScan: false, isTest: true });
+    const repeatEvents = await detectEvents(after, after, { isInitialScan: false, isTest: true });
+
+    let telegramResult = null;
+    if (sendTelegram && firstEvents.length > 0) {
+      const rendered = renderEventNotification(firstEvents[0]!, { isTest: true });
+      telegramResult = await sendTelegramMessage(
+        this.env.TELEGRAM_BOT_TOKEN ?? "",
+        this.env.TELEGRAM_CHAT_ID ?? "",
+        rendered.text,
+        rendered.buttons
+      );
+    }
+
+    return {
+      ok: firstEvents.length === 1 && repeatEvents.length === 0,
+      firstTransitionEventCount: firstEvents.length,
+      repeatCheckEventCount: repeatEvents.length,
+      eventType: firstEvents[0]?.eventType ?? null,
+      fingerprint: firstEvents[0]?.fingerprint ?? null,
+      telegramSent: telegramResult?.ok ?? false,
+    };
+  }
+
+  private async handleTelegramUpdate(
+    update: { message?: { chat?: { id?: number | string }; text?: string } } | null
+  ): Promise<{ ok: boolean; ignored?: boolean; command?: string }> {
+    const chatId = update?.message?.chat?.id;
+    const rawText = update?.message?.text?.trim();
+    if (!chatId || !rawText) return { ok: true, ignored: true };
+
+    if (!isAuthorizedChat(chatId, this.env.TELEGRAM_CHAT_ID)) {
+      safeLog("warn", "Rejected Telegram command from unauthorized chat");
+      return { ok: false, ignored: true };
+    }
+
+    const parts = rawText.split(/\s+/);
+    const cmd = (parts[0] ?? "").toLowerCase().split("@")[0] ?? "";
+    const arg = parts[1];
+
+    const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
+    const authChat = String(chatId);
+    let reply = "";
+
+    switch (cmd) {
+      case "/start": {
+        const cfg = this.store.getConfig();
+        reply = renderStartCommand(cfg);
+        break;
+      }
+      case "/help": {
+        reply = renderHelpCommand();
+        break;
+      }
+      case "/status": {
+        const cfg = this.store.getConfig();
+        const snap = this.store.getMovieSnapshot(this.settings.movieSlug);
+        const metrics = this.store.getMetrics();
+        reply = renderStatusCommand(cfg, snap, metrics);
+        break;
+      }
+      case "/health": {
+        const sources = this.store.getAllSourceHealth();
+        const metrics = this.store.getMetrics();
+        const pending = this.store.countPendingOutbox();
+        reply = renderHealthCommand(sources, metrics, pending);
+        break;
+      }
+      case "/movies": {
+        reply = renderMoviesCommand(this.store.getMonitoredMovies());
+        break;
+      }
+      case "/pause": {
+        await this.pauseMonitoring();
+        reply = "⏸️ Automatic monitoring has been <b>paused</b>. Send /resume to restart.";
+        break;
+      }
+      case "/resume": {
+        const res = await this.startOrResume(false);
+        reply = `▶️ Automatic monitoring <b>resumed</b>. Next scan scheduled (${res.nextCheckAt}).`;
+        break;
+      }
+      case "/check": {
+        const res = await this.triggerManualCheck(false);
+        if (res.rateLimited) {
+          reply = `⏳ ${res.message}`;
+        } else if (res.ok && res.snapshot) {
+          reply =
+            `🔎 <b>Manual Scan Complete</b>\n\n` +
+            `<b>Release:</b> ${formatStatusLabel(res.snapshot.releaseStatus)}\n` +
+            `<b>Booking:</b> ${formatStatusLabel(res.snapshot.bookingStatus)}\n` +
+            `<b>Active shows:</b> ${res.snapshot.activeShowtimes.length}\n` +
+            `<b>New alerts queued:</b> ${res.eventsEnqueued}`;
+        } else {
+          reply = `⚠️ Manual scan failed: ${res.error ?? "Unknown error"}. Last verified state preserved.`;
+        }
+        break;
+      }
+      case "/test": {
+        const res = await this.sendTestNotification();
+        return { ok: res.ok, command: "/test" };
+      }
+      case "/interval": {
+        const cfg = this.store.getConfig();
+        if (!arg) {
+          reply =
+            `⏱️ Current intervals:\n` +
+            `• Primary scan: <b>${cfg.primaryIntervalSec}s</b> (allowed: ${MIN_PRIMARY_INTERVAL_SEC}–${MAX_PRIMARY_INTERVAL_SEC}s)\n` +
+            `• Catalogue cross-check: <b>${cfg.catalogueIntervalSec}s</b>\n\n` +
+            `Change primary interval with: <code>/interval 30</code>`;
+        } else {
+          const parsed = Number(arg);
+          if (!Number.isInteger(parsed) || parsed < MIN_PRIMARY_INTERVAL_SEC || parsed > MAX_PRIMARY_INTERVAL_SEC) {
+            reply = `❌ Invalid interval. Please provide an integer between ${MIN_PRIMARY_INTERVAL_SEC} and ${MAX_PRIMARY_INTERVAL_SEC} seconds.`;
+          } else {
+            cfg.primaryIntervalSec = clampInt(
+              parsed,
+              MIN_PRIMARY_INTERVAL_SEC,
+              MAX_PRIMARY_INTERVAL_SEC,
+              30
+            );
+            this.store.saveConfig(cfg);
+            if (cfg.enabled) {
+              await this.scheduleNextAlarm(cfg.primaryIntervalSec * 1000);
+            }
+            reply = `✅ Primary monitoring interval updated to <b>${cfg.primaryIntervalSec}s</b>.`;
+          }
+        }
+        break;
+      }
+      default: {
+        reply = `Unknown command. Send /help to see available commands.`;
+      }
+    }
+
+    if (reply) {
+      await sendTelegramMessage(botToken, authChat, reply);
+    }
+    return { ok: true, command: cmd };
+  }
+}
