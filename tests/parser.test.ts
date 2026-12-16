@@ -74,6 +74,25 @@ describe("Star Cineplex parser & safety checks (live + synthetic fixtures)", () 
     expect(byId.has("s-past")).toBe(false);
   });
 
+  it("matches alternate suffixed Doomsday records without matching Avengers Endgame Encore", () => {
+    const endgame = findMovieInCatalogue(liveNowShowing, "avengers-doomsday", "Avengers: Doomsday");
+    expect(endgame).toBeNull();
+
+    const syntheticCatalog = [
+      ...liveNowShowing,
+      {
+        ...liveDoomsdayDetails,
+        id: "alt-doomsday-3d-id",
+        slug: "avengers-doomsday-3d",
+        title: { en: "Avengers Doomsday (3D)" },
+        isNowShowing: true,
+        isUpcoming: false,
+      },
+    ];
+    const matched = findMovieInCatalogue(syntheticCatalog, "avengers-doomsday", "Avengers: Doomsday");
+    expect(matched?.id).toBe("alt-doomsday-3d-id");
+  });
+
   it("ignores historical Cancelled test shows on Doomsday (real live snapshot)", () => {
     const active = parseActiveShows(
       liveDoomsdayCancelledShows,

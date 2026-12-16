@@ -26,8 +26,9 @@ function makeBaseObs(overrides: Partial<MovieObservation> = {}): MovieObservatio
 }
 
 function makeShow(overrides: Partial<ShowtimeInfo> = {}): ShowtimeInfo {
+  const id = overrides.id ?? "show-1";
   return {
-    id: "show-1",
+    id,
     date: "2026-12-18",
     time: "19:30",
     branchId: "branch-bsc",
@@ -40,7 +41,7 @@ function makeShow(overrides: Partial<ShowtimeInfo> = {}): ShowtimeInfo {
     availableSeats: 120,
     totalSeats: 200,
     bookableOnline: true,
-    bookingUrl: "https://starcineplex.com/shows/show-1/seats",
+    bookingUrl: `https://starcineplex.com/shows/${id}/seats`,
     ...overrides,
   };
 }
@@ -165,6 +166,34 @@ describe("Movie state machine & change detection", () => {
     expect(nowSelling.bookingStatus).toBe("ADVANCE_BOOKING_OPEN");
     const sellingEvents = await detectEvents(withPublished, nowSelling, { isInitialScan: false });
     expect(sellingEvents.map((e) => e.eventType)).toEqual(["ADVANCE_BOOKING"]);
+  });
+
+  it("prioritizes Centrepoint, Uttara first in ticket alerts when multiple branches open", async () => {
+    const baliShow = makeShow({
+      id: "show-bali",
+      branchId: "429925b0-b1a5-42bd-b109-4d189c608797",
+      branchName: "Bali Arcade, Chattogram",
+      time: "11:00",
+    });
+    const cpuShow = makeShow({
+      id: "show-cpu",
+      branchId: "1ab63a71-af64-444f-85aa-d682bfd2609c",
+      branchName: "Centrepoint, Uttara",
+      time: "14:00",
+    });
+
+    const before = buildMovieSnapshot(makeBaseObs(), null, NOW_MS);
+    const after = buildMovieSnapshot(
+      makeBaseObs({ activeShowtimes: [baliShow, cpuShow] }),
+      before,
+      NOW_MS + 30_000
+    );
+
+    const events = await detectEvents(before, after, { isInitialScan: false });
+    expect(events).toHaveLength(1);
+    const featured = events[0]!.payload.featuredShow as ShowtimeInfo;
+    expect(featured.branchName).toBe("Centrepoint, Uttara");
+    expect(featured.bookingUrl).toBe("https://starcineplex.com/shows/show-cpu/seats");
   });
 
   it("supports Now Showing + Sold Out as independent non-exclusive states", () => {

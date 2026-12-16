@@ -35,8 +35,13 @@ describe("Telegram formatting, auth & delivery handling", () => {
     const prod = renderEventNotification(event);
     expect(prod.text).toContain("DOOMSDAY IS NOW SHOWING!");
     expect(prod.text).toContain("https://starcineplex.com/movies/avengers-doomsday");
+    expect(prod.text).toContain("https://starcineplex.com/branches/centrepoint-uttara");
     expect(prod.text).not.toMatch(/^<b>TEST<\/b>/);
-    expect(prod.buttons.map((b) => b.text)).toEqual(["View Movie", "View Showtimes"]);
+    expect(prod.buttons.map((b) => b.text)).toEqual([
+      "View Movie",
+      "Centrepoint, Uttara",
+      "View Showtimes",
+    ]);
 
     const sim = renderEventNotification(event, { isTest: true });
     expect(sim.text.startsWith("<b>TEST</b>")).toBe(true);
