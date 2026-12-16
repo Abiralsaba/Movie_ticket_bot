@@ -1,3 +1,4 @@
+import { renderDoomsdayBannerSvg } from "./banner.ts";
 import { getRuntimeSettings } from "./config.ts";
 import { SentinelMonitor } from "./monitor.ts";
 import { verifyWebhookSecret } from "./telegram.ts";
@@ -35,6 +36,16 @@ export default {
         service: "Cineplex Sentinel",
         version: settings.appVersion,
         status: "running",
+      });
+    }
+
+    // Public animated pixel-art SVG banner with live release countdown (zero DO/SQLite cost)
+    if (method === "GET" && path === "/banner.svg") {
+      return new Response(renderDoomsdayBannerSvg(), {
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=60, s-maxage=60",
+        },
       });
     }
 
