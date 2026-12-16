@@ -1,0 +1,124 @@
+[
+  {
+    "id": "46990090-e28c-46c6-bcb8-d57fce3aee96",
+    "title": {
+      "bn": "কে-পপ: টি ডেব্যু",
+      "en": "K-POP: The Debut"
+    },
+    "slug": "k-pop-the-debut",
+    "duration": 120,
+    "releaseDate": "2027-02-26",
+    "localReleaseDate": "2027-02-26",
+    "bdReleaseMode": "coming-soon",
+    "releaseClassification": "ComingSoon",
+    "language": "en",
+    "isNowShowing": false,
+    "isUpcoming": true,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "1eff1c1a-7ca3-42bb-bb0c-36fdcda9cd26",
+    "title": {
+      "bn": "নার্নিয়া: দ্য ম্যাজিশিয়ানস নেফিউ",
+      "en": "Narnia: The Magician's Nephew"
+    },
+    "slug": "narnia-the-magicians-nephew",
+    "duration": 120,
+    "releaseDate": "2027-02-12",
+    "localReleaseDate": "2027-02-12",
+    "bdReleaseMode": "coming-soon",
+    "releaseClassification": "ComingSoon",
+    "language": "en",
+    "isNowShowing": false,
+    "isUpcoming": true,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "46f8c09c-7e01-4e2e-a763-84bb0075ca9f",
+    "title": {
+      "bn": "চিলড্রেন অফ ব্লাড অ্যান্ড বোন",
+      "en": "Children of Blood and Bone"
+    },
+    "slug": "children-of-blood-and-bone",
+    "duration": 146,
+    "releaseDate": "2027-01-15",
+    "localReleaseDate": "2027-01-15",
+    "bdReleaseMode": "coming-soon",
+    "releaseClassification": "ComingSoon",
+    "language": "en",
+    "isNowShowing": false,
+    "isUpcoming": true,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "0c16cf3a-e248-46b7-8af9-7691437d603a",
+    "title": {
+      "bn": "দ্য বি-কিপার ২",
+      "en": "The Beekeeper 2"
+    },
+    "slug": "the-beekeeper-2",
+    "duration": 120,
+    "releaseDate": "2027-01-15",
+    "localReleaseDate": "2027-01-15",
+    "bdReleaseMode": "coming-soon",
+    "releaseClassification": "ComingSoon",
+    "language": "en",
+    "isNowShowing": false,
+    "isUpcoming": true,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "6be9d9fd-4900-4f03-af22-9286fd3795de",
+    "title": {
+      "bn": "জুমানজি ৩",
+      "en": "Jumanji: Open World"
+    },
+    "slug": "jumanji-open-world",
+    "duration": 120,
+    "releaseDate": "2026-12-25",
+    "localReleaseDate": "2026-12-25",
+    "bdReleaseMode": "coming-soon",
+    "releaseClassification": "ComingSoon",
+    "language": "en",
+    "isNowShowing": false,
+    "isUpcoming": true,
+    "formats": [
+      "2D",
+      "3D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "644a3bb9-0dca-4b45-87b4-f86c90936dc5",
+    "title": {
+      "bn": "Avengers: Doomsday",
+      "en": "Avengers: Doomsday"
+    },
+    "slug": "avengers-doomsday",
+    "duration": 149,
+    "releaseDate": "2026-12-18",
+    "localReleaseDate": "2026-12-18",
+    "bdReleaseMode": "coming-soon",
+    "releaseClassification": "ComingSoon",
+    "language": "en",
+    "isNowShowing": false,
+    "isUpcoming": true,
+    "formats": [
+      "2D",
+      "3D"
+    ],
+    "approvalStatus": "Approved"
+  }
+]

@@ -1,0 +1,102 @@
+[
+  {
+    "id": "b703aad0-e692-5ca0-a390-7ad443181c8f",
+    "venueId": "429925b0-b1a5-42bd-b109-4d189c608797",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "venueName": {
+      "bn": "Bali Arcade, Chattogram",
+      "en": "Bali Arcade, Chattogram"
+    },
+    "name": {
+      "bn": "প্রিমিয়াম হল 1",
+      "en": "Hall 1"
+    },
+    "capacity": 85,
+    "seatMapId": "3947b5b6-b140-5c4f-b55a-241695e9870b",
+    "isActive": true,
+    "cineplexbdHallId": 17,
+    "tier": "Premium",
+    "vatRegNo": null,
+    "amenities": []
+  },
+  {
+    "id": "fa1c482d-f539-5b71-aa8c-544a1b0e2159",
+    "venueId": "429925b0-b1a5-42bd-b109-4d189c608797",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "venueName": {
+      "bn": "Bali Arcade, Chattogram",
+      "en": "Bali Arcade, Chattogram"
+    },
+    "name": {
+      "bn": "প্রিমিয়াম হল 2",
+      "en": "Hall 2"
+    },
+    "capacity": 196,
+    "seatMapId": "fd2096c3-65a3-58aa-a12e-fc6eda3db2e4",
+    "isActive": true,
+    "cineplexbdHallId": 18,
+    "tier": "Premium",
+    "vatRegNo": null,
+    "amenities": []
+  },
+  {
+    "id": "e1b66b23-df1a-551c-a430-1c21e922351f",
+    "venueId": "429925b0-b1a5-42bd-b109-4d189c608797",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "venueName": {
+      "bn": "Bali Arcade, Chattogram",
+      "en": "Bali Arcade, Chattogram"
+    },
+    "name": {
+      "bn": "প্রিমিয়াম হল 3",
+      "en": "Hall 3"
+    },
+    "capacity": 125,
+    "seatMapId": "97812c70-4e4c-53d5-9120-080659300f93",
+    "isActive": true,
+    "cineplexbdHallId": 19,
+    "tier": "Premium",
+    "vatRegNo": null,
+    "amenities": []
+  },
+  {
+    "id": "55de79d1-018f-5c8e-b819-38bb9efac677",
+    "venueId": "c4671ef9-2d06-4d4a-b0aa-d7754aad7e4c",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "venueName": {
+      "bn": "Bangladesh Military Museum, Bijoy Shoroni",
+      "en": "Bangladesh Military Museum, Bijoy Shoroni"
+    },
+    "name": {
+      "bn": "প্রিমিয়াম হল 1",
+      "en": "Hall 1"
+    },
+    "capacity": 183,
+    "seatMapId": "0b1c579a-c35e-5343-aafd-18235234e9ba",
+    "isActive": true,
+    "cineplexbdHallId": 16,
+    "tier": "Premium",
+    "vatRegNo": null,
+    "amenities": []
+  },
+  {
+    "id": "18c0df96-2aef-586a-ba2d-5e4a5db9a847",
+    "venueId": "8be12859-1385-45b6-89da-46ab8154ea3d",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "venueName": {
+      "bn": "Bashundhara City Shopping Mall, Panthapath",
+      "en": "Bashundhara City Shopping Mall, Panthapath"
+    },
+    "name": {
+      "bn": "প্রিমিয়াম হল 1",
+      "en": "Hall 1"
+    },
+    "capacity": 248,
+    "seatMapId": "90d17c4e-4916-54fd-8e4c-3df6e9f00244",
+    "isActive": true,
+    "cineplexbdHallId": 25,
+    "tier": "Premium",
+    "vatRegNo": null,
+    "amenities": []
+  }
+]

@@ -1,0 +1,224 @@
+[
+  {
+    "id": "ca2a0022-5a8f-404c-af68-1e7e0fa601c0",
+    "title": {
+      "bn": "ডিউন ৩",
+      "en": "Dune: Part Three"
+    },
+    "slug": "dune-part-three",
+    "duration": 150,
+    "releaseDate": "2026-12-18",
+    "localReleaseDate": "2026-12-17",
+    "bdReleaseMode": "date",
+    "releaseClassification": "ComingSoon",
+    "language": "en",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "31c465c5-f29f-4da9-87a7-61fb14b1e19f",
+    "title": {
+      "bn": "মানুষের বাগান",
+      "en": "Manusher Bagan"
+    },
+    "slug": "manusher-bagan",
+    "duration": 86,
+    "releaseDate": "2026-12-11",
+    "localReleaseDate": "2026-12-11",
+    "bdReleaseMode": "date",
+    "releaseClassification": "Released",
+    "language": "bn",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "7a1f3db9-acb9-425f-9f91-66297a5a4547",
+    "title": {
+      "bn": "যাপিত জীবন",
+      "en": "Japito Jibon"
+    },
+    "slug": "japito-jibon",
+    "duration": 140,
+    "releaseDate": "2026-11-20",
+    "localReleaseDate": "2026-11-20",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "bn",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "4a936563-91ee-458e-bc78-0af1f1a1654f",
+    "title": {
+      "bn": "দ্য হাঙ্গার গেমস: সানরাইজ অন দ্য রিপিং",
+      "en": "The Hunger Games: Sunrise on the Reaping"
+    },
+    "slug": "the-hunger-games-sunrise-on-the-reaping",
+    "duration": 158,
+    "releaseDate": "2026-11-20",
+    "localReleaseDate": "2026-11-20",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "en",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "df83ce13-d778-4b7a-a89a-d947950ea7fe",
+    "title": {
+      "bn": "অন্য পাতা",
+      "en": "Onno Pata"
+    },
+    "slug": "onno-pata",
+    "duration": 120,
+    "releaseDate": "2026-10-23",
+    "localReleaseDate": "2026-10-23",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "bn",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "1d34831c-358a-4238-a331-c6d3c4cfe6c4",
+    "title": {
+      "bn": "ক্লেফেস",
+      "en": "Clayface"
+    },
+    "slug": "clayface",
+    "duration": 108,
+    "releaseDate": "2026-10-21",
+    "localReleaseDate": "2026-10-23",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "en",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "73b27813-4d8a-4a25-9926-d7313c83f459",
+    "title": {
+      "bn": "চিরকুট",
+      "en": "Chirkut"
+    },
+    "slug": "chirkut",
+    "duration": 92,
+    "releaseDate": "2026-10-16",
+    "localReleaseDate": "2026-10-16",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "bn",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "87e6e7b3-620b-41e3-a3b5-b889fd8c53b2",
+    "title": {
+      "bn": "সয়",
+      "en": "SOY"
+    },
+    "slug": "soy",
+    "duration": 95,
+    "releaseDate": "2026-10-09",
+    "localReleaseDate": "2026-11-13",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "tr",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "72e32e61-bde4-4888-8c02-aebab8296e65",
+    "title": {
+      "bn": "অ্যাভেঞ্জার্স এন্ডগেম: এনকোর",
+      "en": "Avengers Endgame: Encore"
+    },
+    "slug": "avengers-endgame-encore",
+    "duration": 183,
+    "releaseDate": "2026-09-25",
+    "localReleaseDate": "2026-09-25",
+    "bdReleaseMode": "date",
+    "releaseClassification": "Released",
+    "language": "en",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D",
+      "3D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "d31224b1-04cd-4610-8f91-011459e32dca",
+    "title": {
+      "bn": "Resident Evil",
+      "en": "Resident Evil"
+    },
+    "slug": "resident-evil",
+    "duration": 94,
+    "releaseDate": "2026-09-16",
+    "localReleaseDate": "2026-10-02",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "en",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D"
+    ],
+    "approvalStatus": "Approved"
+  },
+  {
+    "id": "0a000001-0000-0000-0000-000000000012",
+    "title": {
+      "bn": "স্পাইডার-ম্যান: ব্র্যান্ড নিউ ডে",
+      "en": "Spider-Man: Brand New Day"
+    },
+    "slug": "spider-man-brand-new-day",
+    "duration": 145,
+    "releaseDate": "2026-07-31",
+    "localReleaseDate": "2026-07-30",
+    "bdReleaseMode": null,
+    "releaseClassification": "Released",
+    "language": "en",
+    "isNowShowing": true,
+    "isUpcoming": false,
+    "formats": [
+      "2D",
+      "3D"
+    ],
+    "approvalStatus": "Approved"
+  }
+]

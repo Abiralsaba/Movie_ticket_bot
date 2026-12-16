@@ -1,0 +1,290 @@
+[
+  {
+    "id": "429925b0-b1a5-42bd-b109-4d189c608797",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Bali Arcade, Chattogram",
+      "en": "Bali Arcade, Chattogram"
+    },
+    "slug": "bali-arcade",
+    "cityId": "c1000001-0000-0000-0000-000000000002",
+    "cityName": "Chittagong",
+    "address": {
+      "bn": "Level-9, Bali Arcade, 227 Nawab Sirajuddaula Road, Chawkbazar, Chattogram",
+      "en": "Level-9, Bali Arcade, 227 Nawab Sirajuddaula Road, Chawkbazar, Chattogram"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "BLI",
+    "cineplexbdLocationId": 6
+  },
+  {
+    "id": "c4671ef9-2d06-4d4a-b0aa-d7754aad7e4c",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Bangladesh Military Museum, Bijoy Shoroni",
+      "en": "Bangladesh Military Museum, Bijoy Shoroni"
+    },
+    "slug": "bangladesh-military-museum",
+    "cityId": "c1000001-0000-0000-0000-000000000001",
+    "cityName": "Dhaka",
+    "address": {
+      "bn": "Bangladesh Military Museum, Bijoy Sarani, Farmgate, Dhaka-1215",
+      "en": "Bangladesh Military Museum, Bijoy Sarani, Farmgate, Dhaka-1215"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "BMM",
+    "cineplexbdLocationId": 5
+  },
+  {
+    "id": "8be12859-1385-45b6-89da-46ab8154ea3d",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Bashundhara City Shopping Mall, Panthapath",
+      "en": "Bashundhara City Shopping Mall, Panthapath"
+    },
+    "slug": "bashundhara-city",
+    "cityId": "c1000001-0000-0000-0000-000000000001",
+    "cityName": "Dhaka",
+    "address": {
+      "bn": "Level-8, Bashundhara City Shopping Mall, Panthapath, Dhaka-1205",
+      "en": "Level-8, Bashundhara City Shopping Mall, Panthapath, Dhaka-1205"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "BSC",
+    "cineplexbdLocationId": 1
+  },
+  {
+    "id": "1ab63a71-af64-444f-85aa-d682bfd2609c",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Centrepoint, Uttara",
+      "en": "Centrepoint, Uttara"
+    },
+    "slug": "centrepoint-uttara",
+    "cityId": "c1000001-0000-0000-0000-000000000001",
+    "cityName": "Dhaka",
+    "address": {
+      "bn": "Level-5, Centrepoint Shopping Mall, United Terminal, Airport Road, Kurmitola, Dhaka-1229",
+      "en": "Level-5, Centrepoint Shopping Mall, United Terminal, Airport Road, Kurmitola, Dhaka-1229"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "CPU",
+    "cineplexbdLocationId": 8
+  },
+  {
+    "id": "ec41bb92-83ea-4eeb-939f-67b1c6ab51bd",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Finlay Square, Chattogram",
+      "en": "Finlay Square, Chattogram"
+    },
+    "slug": "finlay-square-chattogram",
+    "cityId": "c1000001-0000-0000-0000-000000000002",
+    "cityName": "Chittagong",
+    "address": {
+      "bn": "Leval-6, Finlay Square, East Nasirabad, Gate No. 2, Chattogram",
+      "en": "Leval-6, Finlay Square, East Nasirabad, Gate No. 2, Chattogram"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "FLS",
+    "cineplexbdLocationId": 10
+  },
+  {
+    "id": "9dfeb55a-5db5-48a1-b54b-312b94be94b6",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Shimanto Shambhar, Dhanmondi 2",
+      "en": "Shimanto Shambhar, Dhanmondi 2"
+    },
+    "slug": "shimanto-shambhar",
+    "cityId": "c1000001-0000-0000-0000-000000000001",
+    "cityName": "Dhaka",
+    "address": {
+      "bn": "Level-9, Shimanto Shambhar, Pilkhana, Dhanmondi-2, Dhaka-1205",
+      "en": "Level-9, Shimanto Shambhar, Pilkhana, Dhanmondi-2, Dhaka-1205"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "SS",
+    "cineplexbdLocationId": 2
+  },
+  {
+    "id": "3b3e2a8a-49d2-42a7-b89d-b170ec54e149",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Shimanto Tower, Narayanganj",
+      "en": "Shimanto Tower, Narayanganj"
+    },
+    "slug": "shimanto-tower-narayanganj",
+    "cityId": "c1000001-0000-0000-0000-000000000010",
+    "cityName": "Narayanganj",
+    "address": {
+      "bn": "Leval-8, Shimanto Tower, Jalkuri, Narayangonj",
+      "en": "Leval-8, Shimanto Tower, Jalkuri, Narayangonj"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "NRG",
+    "cineplexbdLocationId": 9
+  },
+  {
+    "id": "b6bfb03a-e6ca-402c-a115-02ecef7ed060",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "SKS Tower, Mohakhali",
+      "en": "SKS Tower, Mohakhali"
+    },
+    "slug": "sks-tower",
+    "cityId": "c1000001-0000-0000-0000-000000000001",
+    "cityName": "Dhaka",
+    "address": {
+      "bn": "Level-3, SKS Tower, Mohakhali, Dhaka-1205",
+      "en": "Level-3, SKS Tower, Mohakhali, Dhaka-1205"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "SKS",
+    "cineplexbdLocationId": 3
+  },
+  {
+    "id": "07ce0273-2b9f-4563-a02c-bb160284cb3b",
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "name": {
+      "bn": "Sony Square, Mirpur",
+      "en": "Sony Square, Mirpur"
+    },
+    "slug": "sony-square",
+    "cityId": "c1000001-0000-0000-0000-000000000001",
+    "cityName": "Dhaka",
+    "address": {
+      "bn": "Sony Square, Level-4, Plot-1, Road-2, Block-D, Section-2, Mirpur, Dhaka-1216",
+      "en": "Sony Square, Level-4, Plot-1, Road-2, Block-D, Section-2, Mirpur, Dhaka-1216"
+    },
+    "type": "cinema",
+    "amenities": [],
+    "contactPhone": "",
+    "contactEmail": "",
+    "imageUrl": "",
+    "totalHalls": 0,
+    "isActive": true,
+    "showHouseHours": false,
+    "houseHours": {
+      "weekdayOpen": "10:30",
+      "weekdayClose": "23:00",
+      "weekendOpen": "10:00",
+      "weekendClose": "00:30",
+      "doorsLockMinutesAfterStart": 0
+    },
+    "shortCode": "SNY",
+    "cineplexbdLocationId": 4
+  }
+]

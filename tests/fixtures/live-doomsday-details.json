@@ -1,0 +1,21 @@
+{
+  "id": "644a3bb9-0dca-4b45-87b4-f86c90936dc5",
+  "title": {
+    "bn": "Avengers: Doomsday",
+    "en": "Avengers: Doomsday"
+  },
+  "slug": "avengers-doomsday",
+  "duration": 149,
+  "releaseDate": "2026-12-18",
+  "localReleaseDate": "2026-12-18",
+  "bdReleaseMode": "coming-soon",
+  "releaseClassification": "ComingSoon",
+  "language": "en",
+  "isNowShowing": false,
+  "isUpcoming": true,
+  "formats": [
+    "2D",
+    "3D"
+  ],
+  "approvalStatus": "Approved"
+}

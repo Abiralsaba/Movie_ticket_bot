@@ -1,0 +1,151 @@
+[
+  {
+    "id": "616c3b00-4f80-4af5-b881-3bb238d4ce30",
+    "movieId": "ca2a0022-5a8f-404c-af68-1e7e0fa601c0",
+    "eventId": null,
+    "venueId": "c4671ef9-2d06-4d4a-b0aa-d7754aad7e4c",
+    "hallId": "55de79d1-018f-5c8e-b819-38bb9efac677",
+    "seatMapId": "0b1c579a-c35e-5343-aafd-18235234e9ba",
+    "date": "2026-12-17",
+    "time": "10:50",
+    "language": "en",
+    "format": "2D",
+    "status": "Selling",
+    "totalSeats": 183,
+    "availableSeats": 134,
+    "onlineSeats": 183,
+    "counterSeats": 0,
+    "sharedSeats": 0,
+    "autoReleaseMinutes": 60,
+    "holdDurationMinutes": 2,
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "pricing": [
+      {
+        "category": "premium",
+        "price": 35000
+      }
+    ],
+    "priceRange": {
+      "minPaisa": 35000,
+      "maxPaisa": 35000
+    },
+    "onlineSalesCutoffMinutes": null,
+    "onlineAllotmentPercent": null,
+    "submittedForReviewAtUtc": null,
+    "submittedByUserId": null,
+    "reviewNote": null,
+    "reviewNoteAtUtc": null,
+    "reviewedByUserId": null,
+    "submitterNote": null,
+    "submitterNoteAtUtc": null,
+    "salesChannel": null,
+    "effectiveSalesChannel": "Both",
+    "counterLateSaleGraceMinutes": null,
+    "effectiveCounterLateSaleGraceMinutes": 50,
+    "runtimeMinutes": 120,
+    "pricingIsManualOverride": false,
+    "effectiveOnlineSalesCutoffMinutes": 60
+  },
+  {
+    "id": "b7cfb60b-7f69-47fa-9b9d-13ad71c4dcfd",
+    "movieId": "ca2a0022-5a8f-404c-af68-1e7e0fa601c0",
+    "eventId": null,
+    "venueId": "b6bfb03a-e6ca-402c-a115-02ecef7ed060",
+    "hallId": "823f8313-023a-5133-ade7-6d2809db5d60",
+    "seatMapId": "cd989eb3-dd62-529c-a155-e8b8b5510e44",
+    "date": "2026-12-17",
+    "time": "10:50",
+    "language": "en",
+    "format": "2D",
+    "status": "Selling",
+    "totalSeats": 264,
+    "availableSeats": 133,
+    "onlineSeats": 264,
+    "counterSeats": 0,
+    "sharedSeats": 0,
+    "autoReleaseMinutes": 60,
+    "holdDurationMinutes": 2,
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "pricing": [
+      {
+        "category": "lounger",
+        "price": 50000
+      },
+      {
+        "category": "regular",
+        "price": 50000
+      },
+      {
+        "category": "semi-recliner",
+        "price": 60000
+      }
+    ],
+    "priceRange": {
+      "minPaisa": 50000,
+      "maxPaisa": 60000
+    },
+    "onlineSalesCutoffMinutes": null,
+    "onlineAllotmentPercent": null,
+    "submittedForReviewAtUtc": null,
+    "submittedByUserId": null,
+    "reviewNote": null,
+    "reviewNoteAtUtc": null,
+    "reviewedByUserId": null,
+    "submitterNote": null,
+    "submitterNoteAtUtc": null,
+    "salesChannel": null,
+    "effectiveSalesChannel": "Both",
+    "counterLateSaleGraceMinutes": null,
+    "effectiveCounterLateSaleGraceMinutes": 50,
+    "runtimeMinutes": 150,
+    "pricingIsManualOverride": false,
+    "effectiveOnlineSalesCutoffMinutes": 60
+  },
+  {
+    "id": "27775975-7a7b-4502-8ab3-2faa43b98977",
+    "movieId": "ca2a0022-5a8f-404c-af68-1e7e0fa601c0",
+    "eventId": null,
+    "venueId": "ec41bb92-83ea-4eeb-939f-67b1c6ab51bd",
+    "hallId": "4b6c9d44-5faa-5c17-927d-30e385f04bba",
+    "seatMapId": "9ac4f4a2-0a23-54b2-8373-d212bb29646b",
+    "date": "2026-12-17",
+    "time": "11:30",
+    "language": "en",
+    "format": "2D",
+    "status": "Selling",
+    "totalSeats": 72,
+    "availableSeats": 65,
+    "onlineSeats": 72,
+    "counterSeats": 0,
+    "sharedSeats": 0,
+    "autoReleaseMinutes": 60,
+    "holdDurationMinutes": 2,
+    "ownerOrgId": "0ab00001-0000-0000-0000-000000000001",
+    "pricing": [
+      {
+        "category": "premium",
+        "price": 35000
+      }
+    ],
+    "priceRange": {
+      "minPaisa": 35000,
+      "maxPaisa": 35000
+    },
+    "onlineSalesCutoffMinutes": null,
+    "onlineAllotmentPercent": null,
+    "submittedForReviewAtUtc": null,
+    "submittedByUserId": null,
+    "reviewNote": null,
+    "reviewNoteAtUtc": null,
+    "reviewedByUserId": null,
+    "submitterNote": null,
+    "submitterNoteAtUtc": null,
+    "salesChannel": null,
+    "effectiveSalesChannel": "Both",
+    "counterLateSaleGraceMinutes": null,
+    "effectiveCounterLateSaleGraceMinutes": 50,
+    "runtimeMinutes": 120,
+    "pricingIsManualOverride": false,
+    "effectiveOnlineSalesCutoffMinutes": 60
+  }
+]
