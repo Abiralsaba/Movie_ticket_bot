@@ -268,13 +268,31 @@ export function findMovieInCatalogue(
   targetMovieId?: string | null
 ): RawKicholeMovie | null {
   const normSlug = normalizeText(targetSlug);
-  const normTitle = normalizeText(targetTitle);
+  const stripPunct = (s: string) =>
+    normalizeText(s)
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const normTargetTitle = stripPunct(targetTitle);
+  const targetTokens = normTargetTitle.split(" ").filter((t) => t.length >= 3);
 
+  // Pass 1: exact slug, UUID, or exact title match
   for (const m of movies) {
     if (normalizeText(m.slug) === normSlug) return m;
     if (targetMovieId && m.id === targetMovieId) return m;
-    const titleEn = normalizeText(pickLocalized(m.title));
-    if (titleEn && titleEn === normTitle) return m;
+    const titleEn = stripPunct(pickLocalized(m.title));
+    if (titleEn && titleEn === normTargetTitle) return m;
+  }
+
+  // Pass 2: safeguard against duplicate/suffixed listings (e.g. "avengers-doomsday-3d" or "Avengers Doomsday (3D)")
+  // Requires ALL significant title tokens (e.g. both "avengers" and "doomsday"), so "Avengers Endgame: Encore" never matches.
+  for (const m of movies) {
+    const slugNorm = normalizeText(m.slug);
+    if (slugNorm.startsWith(`${normSlug}-`)) return m;
+    const titleWords = new Set(stripPunct(pickLocalized(m.title)).split(" "));
+    if (targetTokens.length >= 2 && targetTokens.every((t) => titleWords.has(t))) {
+      return m;
+    }
   }
   return null;
 }
@@ -318,8 +336,13 @@ export function parseActiveShows(
     if (!statusNorm || !ACTIVE_SHOW_STATUSES.has(statusNorm)) continue;
     if (!item.date || !/^\d{4}-\d{2}-\d{2}$/.test(item.date) || item.date < todayYmd) continue;
 
-    const availableSeats = Math.max(0, Number(item.availableSeats ?? 0));
     const totalSeats = Math.max(0, Number(item.totalSeats ?? 0));
+    const availableSeats =
+      item.availableSeats == null
+        ? statusNorm === "selling"
+          ? Math.max(1, totalSeats)
+          : 0
+        : Math.max(0, Number(item.availableSeats));
     const channelNorm = normalizeText(item.effectiveSalesChannel);
     const isSoldOut =
       statusNorm === "soldout" ||
@@ -489,6 +512,7 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
 
   // Tier 2: full catalogue verification on cadence OR whenever movie appears in Now Showing or leaves Coming Soon
   let disappearedFromComingSoon = false;
+  let alternateOnSaleMovie: RawKicholeMovie | null = null;
   const shouldCrossVerify =
     opts.includeCatalogues || inNowShowingCatalogue || !inComingSoonCatalogue || Boolean(movie.isNowShowing);
 
@@ -508,16 +532,47 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
     inNowShowingCatalogue = Boolean(foundInNs);
     inComingSoonCatalogue = Boolean(foundInCs);
     disappearedFromComingSoon = !foundInCs && !foundInNs;
+    if (foundInNs && foundInNs.id !== movieId) {
+      alternateOnSaleMovie = foundInNs;
+    }
   }
 
-  let activeShowtimes = parseActiveShows(
-    showsRes.data,
-    movieId,
-    opts.venueLookup.venues,
-    opts.venueLookup.halls,
-    todayYmd,
-    opts.orgId
-  );
+  let rawShowsCombined: unknown[] = Array.isArray(showsRes.data) ? [...showsRes.data] : [];
+  let targetShowMovieIds = [movieId];
+
+  // Safeguard: if Star Cineplex creates a duplicate on-sale movie record (e.g. "avengers-doomsday-3d"),
+  // also fetch its shows so tickets can never slip past us.
+  if (alternateOnSaleMovie) {
+    const altShowsUrl = buildUrls(opts.orgId, alternateOnSaleMovie.slug, alternateOnSaleMovie.id).apiMovieShows;
+    if (altShowsUrl) {
+      try {
+        const altShowsRes = await fetchJsonEndpoint<unknown>(altShowsUrl, "movie-shows-alt", fetcher);
+        responseTimes.push(altShowsRes.responseTimeMs);
+        if (Array.isArray(altShowsRes.data)) {
+          rawShowsCombined = [...rawShowsCombined, ...altShowsRes.data];
+          targetShowMovieIds.push(alternateOnSaleMovie.id);
+        }
+      } catch {
+        // Keep primary scan intact even if alternate fetch fails
+      }
+    }
+  }
+
+  const parseCombinedShows = (venues: Map<string, string>, halls: Map<string, string>) => {
+    const dedup = new Map<string, ShowtimeInfo>();
+    for (const id of targetShowMovieIds) {
+      for (const show of parseActiveShows(rawShowsCombined, id, venues, halls, todayYmd, opts.orgId)) {
+        dedup.set(show.id, show);
+      }
+    }
+    return Array.from(dedup.values()).sort((a, b) =>
+      `${a.date} ${a.time} ${a.branchName} ${a.id}`.localeCompare(
+        `${b.date} ${b.time} ${b.branchName} ${b.id}`
+      )
+    );
+  };
+
+  let activeShowtimes = parseCombinedShows(opts.venueLookup.venues, opts.venueLookup.halls);
 
   // If we found active showtimes with unresolved branch names, signal caller to refresh venues.
   const needsVenueRefresh =
@@ -527,14 +582,7 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
   if (needsVenueRefresh) {
     try {
       const fresh = await fetchVenueAndHallLookup(opts.orgId, fetcher);
-      activeShowtimes = parseActiveShows(
-        showsRes.data,
-        movieId,
-        fresh.venues,
-        fresh.halls,
-        todayYmd,
-        opts.orgId
-      );
+      activeShowtimes = parseCombinedShows(fresh.venues, fresh.halls);
       for (const [k, v] of fresh.venues) opts.venueLookup.venues.set(k, v);
       for (const [k, v] of fresh.halls) opts.venueLookup.halls.set(k, v);
     } catch {
@@ -542,21 +590,25 @@ export async function scanStarCineplex(opts: ScanOptions): Promise<ScanResult> {
     }
   }
 
+  const effectiveMovie = alternateOnSaleMovie ?? movie;
+  const effectiveSourceUrl = buildUrls(opts.orgId, effectiveMovie.slug).siteMoviePage;
+
   const observation: MovieObservation = {
-    movieId,
-    slug: movie.slug,
-    title: pickLocalized(movie.title, opts.targetTitle),
+    movieId: effectiveMovie.id,
+    slug: opts.targetSlug,
+    title: pickLocalized(effectiveMovie.title, opts.targetTitle),
     inNowShowingCatalogue,
     inComingSoonCatalogue,
-    isNowShowingFlag: Boolean(movie.isNowShowing),
-    isUpcomingFlag: Boolean(movie.isUpcoming),
-    bdReleaseMode: movie.bdReleaseMode ?? null,
-    bdReleaseDate: resolveVerifiedBdReleaseDate(movie),
-    internationalReleaseDate: movie.releaseDate ?? null,
-    releaseClassification: movie.releaseClassification ?? null,
-    formats: Array.isArray(movie.formats) ? movie.formats : [],
+    isNowShowingFlag: Boolean(movie.isNowShowing || alternateOnSaleMovie?.isNowShowing),
+    isUpcomingFlag: Boolean(movie.isUpcoming && !alternateOnSaleMovie),
+    bdReleaseMode: effectiveMovie.bdReleaseMode ?? movie.bdReleaseMode ?? null,
+    bdReleaseDate:
+      resolveVerifiedBdReleaseDate(effectiveMovie) ?? resolveVerifiedBdReleaseDate(movie),
+    internationalReleaseDate: effectiveMovie.releaseDate ?? movie.releaseDate ?? null,
+    releaseClassification: effectiveMovie.releaseClassification ?? movie.releaseClassification ?? null,
+    formats: Array.isArray(effectiveMovie.formats) ? effectiveMovie.formats : [],
     activeShowtimes,
-    sourceUrl: urls.siteMoviePage,
+    sourceUrl: effectiveSourceUrl,
     observedAt,
   };
 

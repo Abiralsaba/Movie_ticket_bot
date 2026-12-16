@@ -7,6 +7,8 @@ export const DEFAULT_ORG_ID = "0ab00001-0000-0000-0000-000000000001";
 export const DEFAULT_MOVIE_SLUG = "avengers-doomsday";
 export const DEFAULT_MOVIE_TITLE = "Avengers: Doomsday";
 export const DEFAULT_MOVIE_ID = "644a3bb9-0dca-4b45-87b4-f86c90936dc5";
+export const CENTREPOINT_VENUE_ID = "1ab63a71-af64-444f-85aa-d682bfd2609c";
+export const CENTREPOINT_BRANCH_URL = `${SITE_BASE_URL}/branches/centrepoint-uttara`;
 
 export const DEFAULT_PRIMARY_INTERVAL_SEC = 30;
 export const DEFAULT_CATALOGUE_INTERVAL_SEC = 120;
@@ -33,6 +35,7 @@ export function buildUrls(orgId: string, slug: string, movieId?: string | null) 
     siteNowShowing: `${SITE_BASE_URL}/movies?status=now-showing`,
     siteComingSoon: `${SITE_BASE_URL}/movies?status=coming-soon`,
     siteShowtimes: `${SITE_BASE_URL}/showtimes`,
+    siteCentrepoint: CENTREPOINT_BRANCH_URL,
     siteBookShow: (showId: string) => `${SITE_BASE_URL}/shows/${encodeURIComponent(showId)}/seats`,
 
     apiListingIds: `${API_BASE_URL}/inventory/api/shows/listing-movie-ids?orgId=${qOrg}`,
