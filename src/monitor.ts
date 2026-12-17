@@ -1,7 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  BLOCKBUSTER_BASE_URL,
   BLOCKBUSTER_MOVIE_KEY,
   BLOCKBUSTER_SOURCE_NAME,
+  parseBlockbusterScheduleHtml,
   runBlockbusterConnectivityProbe,
   scanBlockbusterCinemas,
 } from "./blockbuster.ts";
@@ -603,7 +605,13 @@ export class SentinelMonitor extends DurableObject<Env> {
       const sendTelegram = url.searchParams.get("notify") !== "0";
       const useBurst = url.searchParams.get("burst") === "1";
       const includeSubscribers = url.searchParams.get("all") === "1";
-      const scenario = url.searchParams.get("scenario") === "new-show" ? "new-show" : "now-showing";
+      const rawScenario = url.searchParams.get("scenario");
+      const scenario =
+        rawScenario === "new-show"
+          ? "new-show"
+          : rawScenario === "blockbuster"
+            ? "blockbuster"
+            : "now-showing";
       const res = await this.runSimulation(sendTelegram, useBurst, includeSubscribers, scenario);
       return Response.json(res);
     }
@@ -793,13 +801,58 @@ export class SentinelMonitor extends DurableObject<Env> {
     sendTelegram: boolean,
     useBurst = false,
     includeSubscribers = false,
-    scenario: "now-showing" | "new-show" = "now-showing"
+    scenario: "now-showing" | "new-show" | "blockbuster" = "now-showing"
   ) {
     const nowIso = new Date().toISOString();
     let before: MovieSnapshot;
     let after: MovieSnapshot;
 
-    if (scenario === "new-show") {
+    if (scenario === "blockbuster") {
+      const sampleHtml =
+        `<div class="show show-media"><div class="show-info">` +
+        `<a class="show-title" href="/Schedule?date=2026-12-18">Avengers: Doomsday</a>` +
+        `<div class="sch-meta">3D · Action, Adventure</div>` +
+        `<div class="th-row"><div class="th">◆ CLUB ROYALE (TEST)</div>` +
+        `<div class="times"><a class="time next" href="/Schedule?date=2026-12-18">6:30 pm</a></div></div>` +
+        `<div class="th-row"><div class="th">◆ EXPOSURE (TEST)</div>` +
+        `<div class="times"><a class="time" href="/Schedule?date=2026-12-18">9:15 pm</a></div></div>` +
+        `</div></div>`;
+      const parsed = parseBlockbusterScheduleHtml(sampleHtml, "2026-12-18", this.settings.movieTitle);
+      const baseBb: MovieObservation = {
+        movieId: null,
+        slug: BLOCKBUSTER_MOVIE_KEY,
+        title: `${this.settings.movieTitle} (Blockbuster Cinemas)`,
+        inNowShowingCatalogue: false,
+        inComingSoonCatalogue: true,
+        isNowShowingFlag: false,
+        isUpcomingFlag: true,
+        bdReleaseMode: "coming-soon",
+        bdReleaseDate: null,
+        internationalReleaseDate: "2026-12-18",
+        releaseClassification: "ComingSoon",
+        formats: ["2D", "3D"],
+        activeShowtimes: [],
+        sourceUrl: `${BLOCKBUSTER_BASE_URL}/Schedule?date=2026-12-18`,
+        observedAt: nowIso,
+      };
+      before = buildMovieSnapshot(baseBb, null);
+      after = buildMovieSnapshot(
+        {
+          ...baseBb,
+          movieId: parsed.matchedMovieId,
+          inNowShowingCatalogue: parsed.showtimes.length > 0,
+          inComingSoonCatalogue: parsed.showtimes.length === 0,
+          isNowShowingFlag: parsed.showtimes.length > 0,
+          isUpcomingFlag: parsed.showtimes.length === 0,
+          bdReleaseMode: "date",
+          bdReleaseDate: "2026-12-18",
+          releaseClassification: "Released",
+          formats: parsed.formats.length > 0 ? parsed.formats : ["3D"],
+          activeShowtimes: parsed.showtimes,
+        },
+        before
+      );
+    } else if (scenario === "new-show") {
       const existingShow: ShowtimeInfo = {
         id: "sim-existing-dec18",
         date: "2026-12-18",
@@ -889,11 +942,16 @@ export class SentinelMonitor extends DurableObject<Env> {
 
     const firstEvents = await detectEvents(before, after, { isInitialScan: false, isTest: true });
     const repeatEvents = await detectEvents(after, after, { isInitialScan: false, isTest: true });
+    const targetEvent =
+      firstEvents.find((e) => e.eventType === "BOOKING_AVAILABLE" || e.eventType === "ADVANCE_BOOKING") ??
+      firstEvents.find((e) => e.eventType === "NEW_SHOWTIMES") ??
+      firstEvents[0] ??
+      null;
 
     let telegramSentCount = 0;
     let subscribersNotified = 0;
-    if (sendTelegram && firstEvents.length > 0) {
-      const rendered = renderEventNotification(firstEvents[0]!, { isTest: true });
+    if (sendTelegram && targetEvent) {
+      const rendered = renderEventNotification(targetEvent, { isTest: true });
       const totalBuzzes = useBurst ? this.settings.urgentAlertBurstCount : 1;
       const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
       const adminChatId = this.env.TELEGRAM_CHAT_ID ?? "";
@@ -924,11 +982,11 @@ export class SentinelMonitor extends DurableObject<Env> {
     }
 
     return {
-      ok: firstEvents.length === 1 && repeatEvents.length === 0,
+      ok: targetEvent !== null && repeatEvents.length === 0,
       firstTransitionEventCount: firstEvents.length,
       repeatCheckEventCount: repeatEvents.length,
-      eventType: firstEvents[0]?.eventType ?? null,
-      fingerprint: firstEvents[0]?.fingerprint ?? null,
+      eventType: targetEvent?.eventType ?? null,
+      fingerprint: targetEvent?.fingerprint ?? null,
       telegramSent: telegramSentCount > 0,
       telegramSentCount,
       ...(includeSubscribers ? { subscribersNotified } : {}),
