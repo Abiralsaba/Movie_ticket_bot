@@ -286,7 +286,7 @@ export async function detectEvents(
       summary: `${newlyAddedShows.length} new showtime(s) published`,
       payload: {
         title: current.title,
-        shows: newlyAddedShows.slice(0, 10),
+        shows: newlyAddedShows.slice(0, 12),
         totalNewShows: newlyAddedShows.length,
         sourceUrl: current.sourceUrl,
       },

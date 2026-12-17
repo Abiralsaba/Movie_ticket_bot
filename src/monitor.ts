@@ -43,7 +43,12 @@ import type {
 import { computeBackoffMs, escapeHtml, safeLog, sha256Hex } from "./utils.ts";
 
 const PRIMARY_SOURCE_NAME = "starcineplex-api";
-const URGENT_BURST_EVENTS = new Set(["NOW_SHOWING", "ADVANCE_BOOKING", "BOOKING_AVAILABLE"]);
+const URGENT_BURST_EVENTS = new Set([
+  "NOW_SHOWING",
+  "ADVANCE_BOOKING",
+  "BOOKING_AVAILABLE",
+  "NEW_SHOWTIMES",
+]);
 const SUBSCRIBER_MOVIE_EVENTS = new Set([
   "NOW_SHOWING",
   "ADVANCE_BOOKING",

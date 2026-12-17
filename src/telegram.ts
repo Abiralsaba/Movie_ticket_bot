@@ -188,11 +188,15 @@ export function renderEventNotification(
       const shows = (event.payload.shows as ShowtimeInfo[] | undefined) ?? [];
       const total = Number(event.payload.totalNewShows ?? shows.length);
       const lines = shows
-        .slice(0, 8)
-        .map(
-          (s) =>
-            `• ${escapeHtml(formatDisplayDate(s.date))} ${escapeHtml(s.time)} — ${escapeHtml(s.branchName)} (${escapeHtml(s.format)}) [${escapeHtml(s.status)}]`
-        )
+        .slice(0, 12)
+        .map((s) => {
+          const hallPart = s.hallName ? ` · ${escapeHtml(s.hallName)}` : "";
+          const seatPart = s.totalSeats > 0 ? ` · ${s.availableSeats}/${s.totalSeats} seats` : "";
+          const linkPart = s.bookableOnline
+            ? ` · <a href="${escapeHtml(s.bookingUrl)}">Book</a>`
+            : ` [${escapeHtml(s.status)}]`;
+          return `• <b>${escapeHtml(formatDisplayDate(s.date))} ${escapeHtml(s.time)}</b> — ${escapeHtml(s.branchName)}${hallPart} (${escapeHtml(s.format)})${seatPart}${linkPart}`;
+        })
         .join("\n");
       const firstBookable = shows.find((s) => s.bookableOnline);
       const buttons: InlineButton[] = firstBookable
@@ -210,7 +214,7 @@ export function renderEventNotification(
 
       return {
         text:
-          `${prefix}🎬 <b>NEW DOOMSDAY SHOWTIMES!</b>\n\n` +
+          `${prefix}🎬 <b>NEW DOOMSDAY SHOWTIMES / HALLS!</b>\n\n` +
           `${lines}${moreLine}\n\n` +
           `<b>Detected at:</b> ${detectedStr}\n` +
           `Movie page:\n${escapeHtml(movieUrl)}\n` +
