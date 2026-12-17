@@ -335,8 +335,8 @@ export function renderStatusCommand(
   const lastOk = lastOkIso ? formatDhakaDateTime(lastOkIso) : "None yet";
   const nextScan = metrics.nextCheckAt ? formatDhakaDateTime(metrics.nextCheckAt) : "Not scheduled";
   const bbLine = blockbusterSnapshot
-    ? `\n<b>Blockbuster Cinemas:</b> ${escapeHtml(formatStatusLabel(blockbusterSnapshot.bookingStatus))} (${blockbusterSnapshot.activeShowtimes.length} shows)`
-    : `\n<b>Blockbuster Cinemas:</b> Scanning`;
+    ? `\n<b>Blockbuster Cinemas (2m):</b> ${escapeHtml(formatStatusLabel(blockbusterSnapshot.bookingStatus))} (${blockbusterSnapshot.activeShowtimes.length} shows)`
+    : `\n<b>Blockbuster Cinemas (2m):</b> Scanning`;
 
   return (
     `📊 <b>Cineplex Sentinel Status</b>\n\n` +

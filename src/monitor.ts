@@ -208,7 +208,11 @@ export class SentinelMonitor extends DurableObject<Env> {
         !config.initialized ||
         nowMs - config.lastCatalogueCheckAt >= config.catalogueIntervalSec * 1000;
 
-      const bbEventsEnqueued = await this.scanBlockbusterIsolated(includeCatalogues, nowMs);
+      const shouldScanBlockbuster =
+        includeCatalogues || this.store.getMovieSnapshot(BLOCKBUSTER_MOVIE_KEY) === null;
+      const bbEventsEnqueued = shouldScanBlockbuster
+        ? await this.scanBlockbusterIsolated(true, nowMs)
+        : 0;
 
       const scan = await scanStarCineplex({
         orgId: this.settings.orgId,
