@@ -230,13 +230,21 @@ export async function detectEvents(
     current.bookingStatus === "ADVANCE_BOOKING_OPEN" ||
     current.bookingStatus === "BOOKING_AVAILABLE";
 
-  if (isNowBookable && bookableShows.length > 0 && !wasBookable) {
+  const rankBranch = (s: ShowtimeInfo): number => {
+    if (s.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(s.branchName)) return 0;
+    if (/chattogram|narayanganj/i.test(s.branchName)) return 2;
+    return 1;
+  };
+  const sortByPriority = (a: ShowtimeInfo, b: ShowtimeInfo): number => {
+    const r = rankBranch(a) - rankBranch(b);
+    if (r !== 0) return r;
+    return `${a.date} ${a.time} ${a.branchName} ${a.id}`.localeCompare(
+      `${b.date} ${b.time} ${b.branchName} ${b.id}`
+    );
+  };
 
-    const prioritizedShows = [...bookableShows].sort((a, b) => {
-      const aCpu = a.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(a.branchName) ? 0 : 1;
-      const bCpu = b.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(b.branchName) ? 0 : 1;
-      return aCpu - bCpu;
-    });
+  if (isNowBookable && bookableShows.length > 0 && !wasBookable) {
+    const prioritizedShows = [...bookableShows].sort(sortByPriority);
     const firstShow = prioritizedShows[0]!;
     const isAdvance = current.bookingStatus === "ADVANCE_BOOKING_OPEN";
     const eventType = isAdvance ? "ADVANCE_BOOKING" : "BOOKING_AVAILABLE";
@@ -253,7 +261,7 @@ export async function detectEvents(
         bookingStatusLabel: isAdvance ? "Advance Booking" : "Booking Available",
         showCount: bookableShows.length,
         featuredShow: firstShow,
-        shows: prioritizedShows.slice(0, 8),
+        shows: prioritizedShows.slice(0, 10),
         branches: current.branches,
         sourceUrl: current.sourceUrl,
       },
@@ -261,21 +269,22 @@ export async function detectEvents(
     });
   }
 
-  const prevShowIds = new Set((previous?.activeShowtimes ?? []).map((s) => s.id));
+  const prevShowById = new Map((previous?.activeShowtimes ?? []).map((s) => [s.id, s]));
   const newlyAddedShows: ShowtimeInfo[] = current.activeShowtimes
-    .filter((s) => !prevShowIds.has(s.id))
-    .sort((a, b) => {
-      const aCpu = a.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(a.branchName) ? 0 : 1;
-      const bCpu = b.branchId === CENTREPOINT_VENUE_ID || /centrepoint/i.test(b.branchName) ? 0 : 1;
-      return aCpu - bCpu;
-    });
+    .filter((s) => {
+      const prev = prevShowById.get(s.id);
+      if (!prev) return true;
+      const prevSt = normalizeText(prev.status);
+      return s.bookableOnline && (prevSt === "published" || prevSt === "scheduled");
+    })
+    .sort(sortByPriority);
   const alreadyNotifiedBooking = events.some(
     (e) => e.eventType === "ADVANCE_BOOKING" || e.eventType === "BOOKING_AVAILABLE"
   );
 
   if (newlyAddedShows.length > 0 && !alreadyNotifiedBooking) {
     const showKey = newlyAddedShows
-      .map((s) => `${s.id}:${s.date}:${s.time}:${s.branchId}:${s.format}`)
+      .map((s) => `${s.id}:${s.date}:${s.time}:${s.branchId}:${s.format}:${normalizeText(s.status)}`)
       .sort()
       .join("|");
     const fp = await sha256Hex(`${testPrefix}new_showtimes:${current.slug}:${showKey}`);

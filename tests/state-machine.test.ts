@@ -195,6 +195,76 @@ describe("Movie state machine & change detection", () => {
     expect(featured.bookingUrl).toBe("https://starcineplex.com/shows/show-cpu/seats");
   });
 
+  it("detects Dec 19 drops and Published-to-Selling flips even while Dec 18 shows are already selling", async () => {
+    const dec18Show = makeShow({ id: "dec18-1", date: "2026-12-18", branchName: "Bali Arcade, Chattogram" });
+    const dec19Pub = makeShow({
+      id: "dec19-cpu-1",
+      date: "2026-12-19",
+      branchId: "1ab63a71-af64-444f-85aa-d682bfd2609c",
+      branchName: "Centrepoint, Uttara",
+      status: "Published",
+      bookableOnline: false,
+    });
+    const dec19Dhaka = makeShow({
+      id: "dec19-bsc-1",
+      date: "2026-12-19",
+      branchName: "Bashundhara City Shopping Mall, Panthapath",
+      status: "Selling",
+      bookableOnline: true,
+    });
+    const dec19Ctg = makeShow({
+      id: "dec19-ctg-1",
+      date: "2026-12-19",
+      branchName: "Bali Arcade, Chattogram",
+      status: "Selling",
+      bookableOnline: true,
+    });
+
+    const snap1 = buildMovieSnapshot(
+      makeBaseObs({ inNowShowingCatalogue: true, isNowShowingFlag: true, isUpcomingFlag: false, activeShowtimes: [dec18Show] }),
+      null,
+      NOW_MS
+    );
+
+    const snap2 = buildMovieSnapshot(
+      makeBaseObs({
+        inNowShowingCatalogue: true,
+        isNowShowingFlag: true,
+        isUpcomingFlag: false,
+        activeShowtimes: [dec18Show, dec19Ctg, dec19Dhaka, dec19Pub],
+      }),
+      snap1,
+      NOW_MS + 30_000
+    );
+    const ev2 = await detectEvents(snap1, snap2, { isInitialScan: false });
+    expect(ev2.map((e) => e.eventType)).toEqual(["NEW_SHOWTIMES"]);
+    const ordered = (ev2[0]!.payload.shows as ShowtimeInfo[]).map((s) => s.branchName);
+    expect(ordered).toEqual([
+      "Centrepoint, Uttara",
+      "Bashundhara City Shopping Mall, Panthapath",
+      "Bali Arcade, Chattogram",
+    ]);
+
+    const snap3 = buildMovieSnapshot(
+      makeBaseObs({
+        inNowShowingCatalogue: true,
+        isNowShowingFlag: true,
+        isUpcomingFlag: false,
+        activeShowtimes: [
+          dec18Show,
+          dec19Ctg,
+          dec19Dhaka,
+          { ...dec19Pub, status: "Selling", bookableOnline: true },
+        ],
+      }),
+      snap2,
+      NOW_MS + 60_000
+    );
+    const ev3 = await detectEvents(snap2, snap3, { isInitialScan: false });
+    expect(ev3.map((e) => e.eventType)).toEqual(["NEW_SHOWTIMES"]);
+    expect((ev3[0]!.payload.shows as ShowtimeInfo[])[0]?.id).toBe("dec19-cpu-1");
+  });
+
   it("supports Now Showing + Sold Out as independent non-exclusive states", () => {
     const derived = deriveMovieState(
       makeBaseObs({
