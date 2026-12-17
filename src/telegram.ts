@@ -1,3 +1,4 @@
+import { BLOCKBUSTER_BASE_URL } from "./blockbuster.ts";
 import { CENTREPOINT_BRANCH_URL, SITE_BASE_URL } from "./config.ts";
 import { formatStatusLabel } from "./state-machine.ts";
 import type {
@@ -100,27 +101,43 @@ export function renderEventNotification(
 ): { text: string; buttons: InlineButton[] } {
   const prefix = options.isTest ? "<b>TEST</b>\n\n" : "";
   const detectedStr = escapeHtml(formatDhakaDateTime(event.detectedAt));
-  const movieUrl = String(event.payload.sourceUrl ?? `${SITE_BASE_URL}/movies/${event.movieSlug}`);
-  const showtimesUrl = `${SITE_BASE_URL}/showtimes`;
+  const isBlockbuster = event.movieSlug.startsWith("blockbuster:");
+  const movieUrl = String(
+    event.payload.sourceUrl ??
+      (isBlockbuster ? `${BLOCKBUSTER_BASE_URL}/Schedule?date=2026-12-18` : `${SITE_BASE_URL}/movies/${event.movieSlug}`)
+  );
+  const showtimesUrl = isBlockbuster
+    ? `${BLOCKBUSTER_BASE_URL}/Schedule?date=2026-12-18`
+    : `${SITE_BASE_URL}/showtimes`;
+  const cinemaName = isBlockbuster ? "Blockbuster Cinemas (Jamuna Future Park)" : "Star Cineplex";
+  const secondaryBtn: InlineButton = isBlockbuster
+    ? { text: "Blockbuster Home", url: `${BLOCKBUSTER_BASE_URL}/` }
+    : { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL };
+  const secondaryLine = isBlockbuster
+    ? `Blockbuster Schedule:\n${escapeHtml(showtimesUrl)}`
+    : `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`;
 
   switch (event.eventType) {
     case "NOW_SHOWING": {
       const title = escapeHtml(String(event.payload.title ?? "Avengers: Doomsday"));
       const prev = escapeHtml(String(event.payload.previousStatus ?? "Coming Soon"));
+      const heading = isBlockbuster
+        ? "DOOMSDAY IS NOW SHOWING (BLOCKBUSTER CINEMAS)!"
+        : "DOOMSDAY IS NOW SHOWING!";
       return {
         text:
-          `${prefix}🚨 <b>DOOMSDAY IS NOW SHOWING!</b>\n\n` +
+          `${prefix}🚨 <b>${heading}</b>\n\n` +
           `<b>Movie:</b> ${title}\n` +
+          `<b>Cinema:</b> ${escapeHtml(cinemaName)}\n` +
           `<b>Status:</b> Now Showing\n` +
           `<b>Previous status:</b> ${prev}\n` +
           `<b>Detected at:</b> ${detectedStr}\n\n` +
-          `Star Cineplex has added ${title} to its Now Showing catalogue.\n` +
-          `Check the official movie page and Centrepoint, Uttara immediately.\n\n` +
+          `${escapeHtml(cinemaName)} has added ${title} to its Now Showing catalogue.\n\n` +
           `Movie page:\n${escapeHtml(movieUrl)}\n` +
-          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
+          secondaryLine,
         buttons: [
           { text: "View Movie", url: movieUrl },
-          { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
+          secondaryBtn,
           { text: "View Showtimes", url: showtimesUrl },
         ],
       };
@@ -136,7 +153,8 @@ export function renderEventNotification(
       const showCount = Number(event.payload.showCount ?? 1);
       const branches = (event.payload.branches as string[] | undefined) ?? [];
       const bookUrl = show?.bookingUrl ?? movieUrl;
-      const branch = escapeHtml(show?.branchName ?? "Star Cineplex");
+      const branch = escapeHtml(show?.branchName ?? cinemaName);
+      const hallStr = show?.hallName ? `\n<b>Hall:</b> ${escapeHtml(show.hallName)}` : "";
       const dateStr = escapeHtml(formatDisplayDate(show?.date ?? null));
       const timeStr = escapeHtml(show?.time ?? "TBA");
       const formatStr = escapeHtml(show?.format ?? "2D");
@@ -144,21 +162,24 @@ export function renderEventNotification(
         (showCount > 1 ? `\n<b>Total bookable shows:</b> ${showCount}` : "") +
         (branches.length > 1 ? `\n<b>Branches:</b> ${escapeHtml(branches.join(", "))}` : "");
 
+      const heading = isBlockbuster
+        ? "DOOMSDAY TICKETS ARE LIVE (BLOCKBUSTER CINEMAS)!"
+        : "DOOMSDAY TICKETS ARE LIVE!";
       return {
         text:
-          `${prefix}🎟️ <b>DOOMSDAY TICKETS ARE LIVE!</b>\n\n` +
+          `${prefix}🎟️ <b>${heading}</b>\n\n` +
           `<b>Movie:</b> ${title}\n` +
           `<b>Status:</b> ${statusLabel}\n` +
-          `<b>Branch:</b> ${branch}\n` +
+          `<b>Branch:</b> ${branch}${hallStr}\n` +
           `<b>Date:</b> ${dateStr}\n` +
           `<b>Time:</b> ${timeStr}\n` +
           `<b>Format:</b> ${formatStr}${extraNote}\n` +
           `<b>Detected at:</b> ${detectedStr}\n\n` +
           `Book tickets:\n${escapeHtml(bookUrl)}\n` +
-          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
+          secondaryLine,
         buttons: [
           { text: "Book Tickets", url: bookUrl },
-          { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
+          secondaryBtn,
           { text: "View Movie", url: movieUrl },
           { text: "View Showtimes", url: showtimesUrl },
         ],
@@ -171,14 +192,15 @@ export function renderEventNotification(
       return {
         text:
           `${prefix}📅 <b>DOOMSDAY BANGLADESH RELEASE ANNOUNCED!</b>\n\n` +
+          `<b>Cinema:</b> ${escapeHtml(cinemaName)}\n` +
           `<b>Previous status:</b> ${prev}\n` +
           `<b>Bangladesh release:</b> ${newDate}\n` +
           `<b>Detected at:</b> ${detectedStr}\n\n` +
           `Official movie page:\n${escapeHtml(movieUrl)}\n` +
-          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
+          secondaryLine,
         buttons: [
           { text: "View Movie", url: movieUrl },
-          { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
+          secondaryBtn,
           { text: "View Showtimes", url: showtimesUrl },
         ],
       };
@@ -202,23 +224,26 @@ export function renderEventNotification(
       const buttons: InlineButton[] = firstBookable
         ? [
             { text: "Book Tickets", url: firstBookable.bookingUrl },
-            { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
+            secondaryBtn,
             { text: "View Showtimes", url: showtimesUrl },
           ]
         : [
             { text: "View Movie", url: movieUrl },
-            { text: "Centrepoint, Uttara", url: CENTREPOINT_BRANCH_URL },
+            secondaryBtn,
             { text: "View Showtimes", url: showtimesUrl },
           ];
       const moreLine = total > shows.length ? `\n…and ${total - shows.length} more show(s).` : "";
 
+      const heading = isBlockbuster
+        ? "NEW DOOMSDAY SHOWTIMES (BLOCKBUSTER CINEMAS)!"
+        : "NEW DOOMSDAY SHOWTIMES / HALLS!";
       return {
         text:
-          `${prefix}🎬 <b>NEW DOOMSDAY SHOWTIMES / HALLS!</b>\n\n` +
+          `${prefix}🎬 <b>${heading}</b>\n\n` +
           `${lines}${moreLine}\n\n` +
           `<b>Detected at:</b> ${detectedStr}\n` +
           `Movie page:\n${escapeHtml(movieUrl)}\n` +
-          `Centrepoint, Uttara:\n${escapeHtml(CENTREPOINT_BRANCH_URL)}`,
+          secondaryLine,
         buttons,
       };
     }
@@ -299,7 +324,8 @@ export function renderTestMessage(snapshot: MovieSnapshot | null, nowIso: string
 export function renderStatusCommand(
   config: MonitorConfig,
   snapshot: MovieSnapshot | null,
-  metrics: HealthMetrics
+  metrics: HealthMetrics,
+  blockbusterSnapshot: MovieSnapshot | null = null
 ): string {
   const monState = config.enabled ? "Active" : "Paused";
   const release = snapshot ? formatStatusLabel(snapshot.releaseStatus) : "Unknown";
@@ -308,14 +334,15 @@ export function renderStatusCommand(
   const lastOkIso = metrics.lastSuccessAt ?? snapshot?.lastSuccessfulCheckAt ?? null;
   const lastOk = lastOkIso ? formatDhakaDateTime(lastOkIso) : "None yet";
   const nextScan = metrics.nextCheckAt ? formatDhakaDateTime(metrics.nextCheckAt) : "Not scheduled";
+  const bbLine = blockbusterSnapshot
+    ? `\n<b>Blockbuster Cinemas:</b> ${escapeHtml(formatStatusLabel(blockbusterSnapshot.bookingStatus))} (${blockbusterSnapshot.activeShowtimes.length} shows)`
+    : `\n<b>Blockbuster Cinemas:</b> Scanning`;
 
   return (
     `📊 <b>Cineplex Sentinel Status</b>\n\n` +
     `<b>Movie:</b> ${escapeHtml(snapshot?.title ?? "Avengers: Doomsday")}\n` +
-    `<b>Release status:</b> ${escapeHtml(release)}\n` +
-    `<b>Booking status:</b> ${escapeHtml(booking)}\n` +
+    `<b>Star Cineplex:</b> ${escapeHtml(release)} / ${escapeHtml(booking)} (${snapshot?.activeShowtimes.length ?? 0} shows)${bbLine}\n` +
     `<b>BD release:</b> ${escapeHtml(bdDate)}\n` +
-    `<b>Active shows:</b> ${snapshot?.activeShowtimes.length ?? 0}\n` +
     `<b>Monitoring:</b> ${monState} (every ${config.primaryIntervalSec}s)\n` +
     `<b>Last successful scan:</b> ${escapeHtml(lastOk)}\n` +
     `<b>Next expected scan:</b> ${escapeHtml(nextScan)}`

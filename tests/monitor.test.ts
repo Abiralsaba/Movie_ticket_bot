@@ -6,6 +6,7 @@ import {
 } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SentinelMonitor } from "../src/monitor.ts";
+import liveBlockbusterSched18 from "./fixtures/live-blockbuster-sched18.html?raw";
 import liveComingSoon from "./fixtures/live-coming-soon.json";
 import liveDoomsdayDetails from "./fixtures/live-doomsday-details.json";
 import liveDoomsdayCancelledShows from "./fixtures/live-doomsday-shows-cancelled.json";
@@ -19,6 +20,7 @@ const DOOMSDAY_ID = liveDoomsdayDetails.id;
 interface MockControl {
   nowShowing: boolean;
   activeShow: boolean;
+  blockbusterLive: boolean;
   telegramFail: boolean;
   apiStatus: number | null;
   retryAfter: string | null;
@@ -29,6 +31,7 @@ function installFetchMock(initial: Partial<MockControl> = {}): MockControl {
   const state: MockControl = {
     nowShowing: false,
     activeShow: false,
+    blockbusterLive: false,
     telegramFail: false,
     apiStatus: null,
     retryAfter: null,
@@ -112,6 +115,16 @@ function installFetchMock(initial: Partial<MockControl> = {}): MockControl {
       if (url.includes("/catalog/api/halls")) {
         return Response.json(liveHalls);
       }
+    }
+
+    if (url.startsWith("https://blockbusterbd.com/")) {
+      if (state.blockbusterLive) {
+        const bbHtml = `<!DOCTYPE html><html><body><div class="show show-media"><div class="show-info"><a class="show-title" href="/Movies/Details/00999">Avengers: Doomsday</a><div class="sch-meta">3D · Action</div><div class="th-row"><div class="th">CLUB ROYALE</div><div class="times"><a class="time" href="/Booking/Classic/00999">7:00 pm</a></div></div></div></div></body></html>`;
+        return new Response(bbHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      }
+      return new Response(liveBlockbusterSched18, {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
     }
 
     return new Response("Unexpected fetch URL: " + url, { status: 404 });
@@ -317,9 +330,10 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     });
     const rlStatus = (await (
       await SELF.fetch("https://sentinel.test/api/status", { headers: ADMIN_AUTH })
-    ).json()) as { sources: Array<{ status: string; suspended: boolean }> };
-    expect(rlStatus.sources[0]?.status).toBe("RATE_LIMITED");
-    expect(rlStatus.sources[0]?.suspended).toBe(false);
+    ).json()) as { sources: Array<{ sourceName: string; status: string; suspended: boolean }> };
+    const scRl = rlStatus.sources.find((s) => s.sourceName === "starcineplex-api");
+    expect(scRl?.status).toBe("RATE_LIMITED");
+    expect(scRl?.suspended).toBe(false);
 
     mock.apiStatus = 403;
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
@@ -328,10 +342,13 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
 
     const blkStatus = (await (
       await SELF.fetch("https://sentinel.test/api/status", { headers: ADMIN_AUTH })
-    ).json()) as { sources: Array<{ status: string; suspended: boolean; alertSent: boolean }> };
-    expect(blkStatus.sources[0]?.status).toBe("BLOCKED");
-    expect(blkStatus.sources[0]?.suspended).toBe(true);
-    expect(blkStatus.sources[0]?.alertSent).toBe(true);
+    ).json()) as {
+      sources: Array<{ sourceName: string; status: string; suspended: boolean; alertSent: boolean }>;
+    };
+    const scBlk = blkStatus.sources.find((s) => s.sourceName === "starcineplex-api");
+    expect(scBlk?.status).toBe("BLOCKED");
+    expect(scBlk?.suspended).toBe(true);
+    expect(scBlk?.alertSent).toBe(true);
   });
 
   it("20. rejects unauthorized Telegram webhooks and chat IDs, accepts authorized commands", async () => {
@@ -512,5 +529,25 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
         (p) => p.chat_id === "999999999" && p.text.includes("Removed subscriber")
       )
     ).toBe(true);
+  });
+
+  it("monitors Blockbuster Cinemas alongside Star Cineplex and sends 4x burst when Doomsday drops", async () => {
+    const mock = installFetchMock({ nowShowing: false, blockbusterLive: false });
+    await SELF.fetch("https://sentinel.test/api/start", { method: "POST", headers: ADMIN_AUTH });
+    const countBefore = mock.sentTelegramPayloads.length;
+
+    mock.blockbusterLive = true;
+    const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
+    const stub = env.SENTINEL_MONITOR.get(id);
+    await runDurableObjectAlarm(stub);
+
+    const bbAlerts = mock.sentTelegramPayloads
+      .slice(countBefore)
+      .filter((p) => p.text.includes("BLOCKBUSTER CINEMAS"));
+    expect(bbAlerts.length).toBeGreaterThanOrEqual(4);
+    const countAfterDrop = mock.sentTelegramPayloads.length;
+
+    await runDurableObjectAlarm(stub);
+    expect(mock.sentTelegramPayloads).toHaveLength(countAfterDrop);
   });
 });

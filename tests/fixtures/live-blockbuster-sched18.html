@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-skin="noir" data-theme="dark" data-skins="noir">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-T3WZ8Z79"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){ dataLayer.push(arguments); }
+            gtag('js', new Date());
+        </script>
+    <title>Schedule · Blockbuster Cinemas</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/img/favicon-180.png" />
+    <meta property="og:title" content="Blockbuster Cinemas — Jamuna Future Park" />
+    <meta property="og:image" content="http://blockbusterbd.com/img/logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Chakra+Petch:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Saira+Condensed:ital,wght@0,700;0,900;1,900&family=Hind+Siliguri:wght@400;600&display=swap">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css">
+    <link rel="stylesheet" href="/css/theme.css?v=bN4-dGkotmpxQwUF9uKkM-ThBTYcjM54LPfPWgrCFFE" />
+    
+</head>
+<body>
+    <div b-1xfha9661s class="preloader" id="preloader" aria-hidden="true">
+        <div b-1xfha9661s class="pl-curtain left"></div>
+        <div b-1xfha9661s class="pl-curtain right"></div>
+        <div b-1xfha9661s class="pl-core">
+            <div b-1xfha9661s class="pl-logo"><img class="logo" src="/img/logo-web.png" alt="Blockbuster Cinemas" /></div>
+            <div b-1xfha9661s class="pl-reel"><span b-1xfha9661s></span><span b-1xfha9661s></span><span b-1xfha9661s></span></div>
+            <div b-1xfha9661s class="pl-bar"><i b-1xfha9661s></i></div>
+            <div b-1xfha9661s class="pl-tag">Rolling the reel…</div>
+        </div>
+    </div>
+    <div b-1xfha9661s class="progress" id="progress"></div>
+
+    <header b-1xfha9661s class="bar">
+        <div b-1xfha9661s class="wrap bar-in">
+            <a b-1xfha9661s href="/" class="brand" aria-label="Blockbuster Cinemas home"><img class="logo" src="/img/logo-web.png" alt="Blockbuster Cinemas" /></a>
+            <nav b-1xfha9661s class="main" id="nav">
+                <span b-1xfha9661s class="nav-ind" id="navInd"></span>
+                <a b-1xfha9661s href="/" class="">Home</a>
+                <a b-1xfha9661s href="/Movies" class="">Movies</a>
+                <a b-1xfha9661s href="/Schedule" class="on">Schedule</a>
+                <a b-1xfha9661s href="/ClubRoyale" class="">Club Royale</a>
+                <a b-1xfha9661s href="/FanClub" class="">Fan Club</a>
+                <a b-1xfha9661s href="/Career" class="">Career</a>
+                <a b-1xfha9661s href="/Contact" class="">Contact</a>
+            </nav>
+            <div b-1xfha9661s class="bar-right">
+                <button b-1xfha9661s type="button" class="mode-tgl" id="modeTgl" aria-label="Toggle light and dark mode">
+                    <span b-1xfha9661s class="mi sun">☀</span><span b-1xfha9661s class="mi moon">☾</span>
+                </button>
+                    <a b-1xfha9661s class="btn ghost" href="/Account/LoginV2">Login</a>
+                    <a b-1xfha9661s class="btn solid" href="/Account/RegisterV2">Register</a>
+                <button b-1xfha9661s class="hamb" id="hamb" aria-label="Open menu">☰</button>
+            </div>
+        </div>
+    </header>
+    <nav b-1xfha9661s class="mmenu" id="mmenu">
+        <a b-1xfha9661s href="/">Home</a><a b-1xfha9661s href="/Movies">Movies</a><a b-1xfha9661s href="/Schedule">Schedule</a>
+        <a b-1xfha9661s href="/ClubRoyale">Club Royale</a><a b-1xfha9661s href="/FanClub">Fan Club</a><a b-1xfha9661s href="/Career">Career</a><a b-1xfha9661s href="/Contact">Contact</a>
+            <div b-1xfha9661s class="mm-sep"></div>
+            <a b-1xfha9661s href="/Account/LoginV2">Login</a><a b-1xfha9661s href="/Account/RegisterV2">Register</a>
+    </nav>
+
+    
+<section class="page-head">
+    <div class="wrap">
+        <span class="eyebrow">Show schedule</span>
+        <h1 style="margin-top:12px">Movie Schedule</h1>
+        <div class="crumb"><a href="/">Home</a> › Schedule</div>
+    </div>
+</section>
+
+<style>
+    /* Movie-wise schedule: one larger card per movie, using the full page width. */
+    .show-grid-movie { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 22px; }
+    .show-grid-movie .show-media { min-height: 320px; }
+    .show-grid-movie .show-poster { min-width: 150px; }
+    .show-grid-movie .th-row { margin-top: 12px; }
+    .show-grid-movie .th-row + .th-row { border-top: 1px solid rgba(255,255,255,.08); padding-top: 10px; }
+    .show-grid-movie .th-row .th { margin-bottom: 6px; }
+    @media (max-width: 680px) { .show-grid-movie { grid-template-columns: 1fr; } }
+</style>
+<section class="wrap show-band" style="border:0;background:none;padding-top:36px">
+    <div class="tabs">
+            <a href="/Schedule?date=2026-12-17" class="">
+                Today
+            </a>
+            <a href="/Schedule?date=2026-12-18" class="on">
+                Fri 18 Dec
+            </a>
+            <a href="/Schedule?date=2026-12-19" class="">
+                Sat 19 Dec
+            </a>
+            <a href="/Schedule?date=2026-12-20" class="">
+                Sun 20 Dec
+            </a>
+            <a href="/Schedule?date=2026-12-21" class="">
+                Mon 21 Dec
+            </a>
+            <a href="/Schedule?date=2026-12-22" class="">
+                Tue 22 Dec
+            </a>
+            <a href="/Schedule?date=2026-12-23" class="">
+                Wed 23 Dec
+            </a>
+    </div>
+
+        <div class="show-grid show-grid-movie reveal">
+                <div class="show show-media">
+                    <div class="show-poster" style="background-image:url(&#x27;/media/uploads/00933-poster.webp&#x27;)"></div>
+                    <div class="show-info">
+                        <a class="show-title" href="/Movies/Details/00933">Dune: Part Three</a>
+                            <div class="sch-meta">2D &#xB7; Action, Adventure, Drama, Sci-Fi, Thriller</div>
+                            <div class="th-row">
+                                <div class="th">&#x25C6; UTSHOB</div>
+                                <div class="times">
+                                            <a class="time next" href="/Booking/Classic/00933" title="Book Dune: Part Three">2:30 pm</a>
+                                            <a class="time " href="/Booking/Classic/00933" title="Book Dune: Part Three">8:40 pm</a>
+                                </div>
+                            </div>
+                    </div>
+                </div>
+                <div class="show show-media">
+                    <div class="show-poster" style="background-image:url(&#x27;/media/uploads/00932-poster.webp&#x27;)"></div>
+                    <div class="show-info">
+                        <a class="show-title" href="/Movies/Details/00932">The Hunger Games: Sunrise on the Reaping</a>
+                            <div class="sch-meta">2D &#xB7; Action, Adventure, Fantasy, Sci-Fi, Thriller</div>
+                            <div class="th-row">
+                                <div class="th">&#x25C6; UTSHOB</div>
+                                <div class="times">
+                                            <a class="time next" href="/Booking/Classic/00932" title="Book The Hunger Games: Sunrise on the Reaping">11:20 am</a>
+                                </div>
+                            </div>
+                    </div>
+                </div>
+                <div class="show show-media">
+                    <div class="show-poster" style="background-image:url(&#x27;/media/posters/00879.webp&#x27;)"></div>
+                    <div class="show-info">
+                        <a class="show-title" href="/Movies/Details/00879">Bonolota Express</a>
+                            <div class="sch-meta">2D &#xB7; Drama</div>
+                            <div class="th-row">
+                                <div class="th">&#x25C6; MONTAGE</div>
+                                <div class="times">
+                                            <a class="time next" href="/Booking/Classic/00879" title="Book Bonolota Express">12:30 pm</a>
+                                </div>
+                            </div>
+                    </div>
+                </div>
+        </div>
+</section>
+
+
+    <footer b-1xfha9661s id="contact">
+        <div b-1xfha9661s class="wrap">
+            <div b-1xfha9661s class="foot-grid">
+                <div b-1xfha9661s>
+                    <a b-1xfha9661s href="/" class="brand" style="margin-bottom:14px;display:inline-flex"><img class="logo" src="/img/logo-web.png" alt="Blockbuster Cinemas" /></a>
+                    <p b-1xfha9661s style="font-size:14px;max-width:34ch">Jamuna Future Park · Level 5, Ka-244 Pragati Avenue, Kuril, Dhaka.</p>
+                    <p b-1xfha9661s style="font-family:var(--font-m);font-size:13px;color:var(--ink-2);margin-top:12px"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e98a9c9a9d86848c9b8a889b8ca98b85868a828b9c9a9d8c9b8b8dc78a8684">[email&#160;protected]</a><br b-1xfha9661s>+88-02-9824007</p>
+                </div>
+                <div b-1xfha9661s><h4 b-1xfha9661s>Movies</h4><a b-1xfha9661s href="/Movies">Now Showing</a><a b-1xfha9661s href="/Movies/Upcoming">Upcoming</a><a b-1xfha9661s href="/Movies/Archive">2D &amp; 3D Archive</a><a b-1xfha9661s href="/Schedule">Schedule</a></div>
+                <div b-1xfha9661s><h4 b-1xfha9661s>Company</h4><a b-1xfha9661s href="/ClubRoyale">Club Royalé</a><a b-1xfha9661s href="/FanClub">Fan Club</a><a b-1xfha9661s href="/Career">Career</a><a b-1xfha9661s href="/Contact">Contact us</a></div>
+                <div b-1xfha9661s>
+                    <h4 b-1xfha9661s>We accept</h4>
+                    <div class="pay">
+    <span class="pay-badge" title="Visa"><img src="/img/pay/visa.svg" alt="Visa" /></span>
+    <span class="pay-badge" title="Mastercard"><img src="/img/pay/mastercard.svg" alt="Mastercard" /></span>
+    <span class="pay-badge" title="American Express"><img src="/img/pay/amex.svg" alt="American Express" /></span>
+    <span class="pay-badge" title="bKash"><img src="/img/pay/bkash.svg" alt="bKash" /></span>
+    <span class="pay-badge" title="Nagad"><img src="/img/pay/nagad.svg" alt="Nagad" /></span>
+</div>
+
+                    <h4 b-1xfha9661s style="margin-top:22px">Newsletter</h4>
+                    <form method="post" style="display:flex;gap:8px;margin-top:4px" action="/Newsletter/Subscribe">
+                        <input b-1xfha9661s name="email" type="email" required placeholder="your@email.com" style="flex:1;background:var(--panel);border:1px solid var(--glass-brd);border-radius:8px;color:var(--ink);padding:9px 11px;font-family:var(--font-m);font-size:12px">
+                        <button b-1xfha9661s class="btn solid" type="submit" style="padding:9px 14px">Join</button>
+                    <input name="__RequestVerificationToken" type="hidden" value="CfDJ8BV1jnYKQTpFsE8poWwZqz31FmoZ0UPSTuKzNNpbPEo5jwQBxJpdhhmosePOXaL1o7jhGK1twXo03ExdnlXemv8r8Okys4NGgLLnZrm2ahFGWcGpD3RGVB-7LJeKb0jdV0Wf4BdKkqtK2e-2JqZTcHQ" /></form>
+                </div>
+            </div>
+            <div b-1xfha9661s class="foot-bot"><span b-1xfha9661s>© 2026 Blockbuster Cinemas — Jamuna Future Park</span><span b-1xfha9661s>All rights reserved.</span></div>
+        </div>
+    </footer>
+
+    <nav b-1xfha9661s class="appbar" id="appbar" aria-label="Mobile navigation">
+        <a b-1xfha9661s href="/" class=""><i b-1xfha9661s>⌂</i><span b-1xfha9661s>Home</span></a>
+        <a b-1xfha9661s href="/Movies" class=""><i b-1xfha9661s>🎞</i><span b-1xfha9661s>Movies</span></a>
+        <a b-1xfha9661s href="/Schedule" class="on"><i b-1xfha9661s>◷</i><span b-1xfha9661s>Times</span></a>
+        <a b-1xfha9661s href="/ClubRoyale" class=""><i b-1xfha9661s>★</i><span b-1xfha9661s>Royale</span></a>
+        <a b-1xfha9661s href="/Contact" id="moreTab" class="more-tab"><i b-1xfha9661s>☰</i><span b-1xfha9661s>More</span></a>
+    </nav>
+
+    <button b-1xfha9661s class="to-top" id="toTop" aria-label="Back to top" title="Back to top">
+        <svg b-1xfha9661s viewBox="0 0 36 36" class="tt-ring"><circle b-1xfha9661s cx="18" cy="18" r="16"></circle><circle b-1xfha9661s cx="18" cy="18" r="16" id="ttProg"></circle></svg>
+        <span b-1xfha9661s class="tt-arrow">↑</span>
+    </button>
+
+    <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/glightbox/dist/js/glightbox.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <script src="/js/site.js?v=e5f2aIKN7dCBHPqKcsEXKnLug-Xb4t-b9B9jIUO58vE"></script>
+    
+</body>
+</html>

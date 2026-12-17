@@ -1,5 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  BLOCKBUSTER_MOVIE_KEY,
+  BLOCKBUSTER_SOURCE_NAME,
+  runBlockbusterConnectivityProbe,
+  scanBlockbusterCinemas,
+} from "./blockbuster.ts";
+import {
   clampInt,
   getRuntimeSettings,
   MANUAL_CHECK_COOLDOWN_MS,
@@ -202,6 +208,8 @@ export class SentinelMonitor extends DurableObject<Env> {
         !config.initialized ||
         nowMs - config.lastCatalogueCheckAt >= config.catalogueIntervalSec * 1000;
 
+      const bbEventsEnqueued = await this.scanBlockbusterIsolated(includeCatalogues, nowMs);
+
       const scan = await scanStarCineplex({
         orgId: this.settings.orgId,
         targetSlug: target.slug,
@@ -292,7 +300,7 @@ export class SentinelMonitor extends DurableObject<Env> {
       return {
         ok: true,
         snapshot: nextSnapshot,
-        eventsEnqueued,
+        eventsEnqueued: eventsEnqueued + bbEventsEnqueued,
         nextDelayMs: config.primaryIntervalSec * 1000,
         suspended: false,
       };
@@ -380,6 +388,77 @@ export class SentinelMonitor extends DurableObject<Env> {
       };
     } finally {
       this.isScanning = false;
+    }
+  }
+
+  private async scanBlockbusterIsolated(includeHomeCheck: boolean, nowMs: number): Promise<number> {
+    const bbHealth = this.store.getSourceHealth(BLOCKBUSTER_SOURCE_NAME);
+    if (bbHealth.suspended) return 0;
+
+    const nowIso = new Date(nowMs).toISOString();
+    try {
+      const scan = await scanBlockbusterCinemas({
+        targetTitle: this.settings.movieTitle,
+        includeHomeCheck,
+        nowMs,
+      });
+
+      const prevBb = this.store.getMovieSnapshot(BLOCKBUSTER_MOVIE_KEY);
+      const nextBb = buildMovieSnapshot(scan.observation, prevBb, nowMs);
+
+      if (!prevBb || hasSnapshotMateriallyChanged(prevBb, nextBb)) {
+        this.store.saveMovieSnapshot(nextBb);
+      }
+
+      const rawEvents = await detectEvents(prevBb, nextBb, { isInitialScan: !prevBb });
+      const actionableEvents = rawEvents.filter((e) => e.eventType !== "STARTUP");
+      let enqueued = 0;
+      for (const evt of actionableEvents) {
+        const rendered = renderEventNotification(evt);
+        if (this.store.recordEventAndEnqueue(evt, rendered.text, rendered.buttons, nowMs)) {
+          enqueued++;
+        }
+      }
+
+      if (bbHealth.status !== "HEALTHY" || bbHealth.consecutiveFailures > 0 || !bbHealth.lastSuccessAt) {
+        this.store.saveSourceHealth({
+          sourceName: BLOCKBUSTER_SOURCE_NAME,
+          status: "HEALTHY",
+          consecutiveFailures: 0,
+          lastSuccessAt: nowIso,
+          lastErrorAt: bbHealth.lastErrorAt,
+          lastErrorMessage: null,
+          nextRetryAt: null,
+          alertSent: false,
+          suspended: false,
+        });
+      }
+
+      return enqueued;
+    } catch (err) {
+      const isSourceErr = err instanceof SourceFetchError;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const kind = isSourceErr ? err.kind : "NETWORK_ERROR";
+      const isBlocked = kind === "BLOCKED";
+      const isRateLimited = kind === "RATE_LIMITED";
+
+      this.store.saveSourceHealth({
+        sourceName: BLOCKBUSTER_SOURCE_NAME,
+        status: isBlocked ? "BLOCKED" : isRateLimited ? "RATE_LIMITED" : "ERROR",
+        consecutiveFailures: bbHealth.consecutiveFailures + 1,
+        lastSuccessAt: bbHealth.lastSuccessAt,
+        lastErrorAt: nowIso,
+        lastErrorMessage: errMsg.slice(0, 300),
+        nextRetryAt: null,
+        alertSent: bbHealth.alertSent,
+        suspended: isBlocked,
+      });
+
+      safeLog("warn", "Blockbuster Cinemas scan failed; Star Cineplex unaffected", {
+        kind,
+        error: errMsg,
+      });
+      return 0;
     }
   }
 
@@ -499,8 +578,16 @@ export class SentinelMonitor extends DurableObject<Env> {
     }
 
     if (method === "POST" && path === "/internal/connectivity-test") {
-      const report = await runConnectivityProbe(this.settings.orgId, this.settings.movieSlug);
-      return Response.json(report, { status: report.ok ? 200 : 502 });
+      const [scReport, bbResults] = await Promise.all([
+        runConnectivityProbe(this.settings.orgId, this.settings.movieSlug),
+        runBlockbusterConnectivityProbe(this.settings.movieTitle),
+      ]);
+      const allResults = [...scReport.results, ...bbResults];
+      const ok = scReport.ok && bbResults.every((r) => r.ok);
+      return Response.json(
+        { ok, probedAt: scReport.probedAt, results: allResults },
+        { status: ok ? 200 : 502 }
+      );
     }
 
     if (method === "POST" && path === "/internal/simulate") {
@@ -529,6 +616,7 @@ export class SentinelMonitor extends DurableObject<Env> {
   private async getDetailedStatus() {
     const config = this.store.getConfig();
     const snapshot = this.store.getMovieSnapshot(this.settings.movieSlug);
+    const bbSnapshot = this.store.getMovieSnapshot(BLOCKBUSTER_MOVIE_KEY);
     const metrics = this.store.getMetrics();
     const sources = this.store.getAllSourceHealth().map((s) => ({
       ...s,
@@ -558,6 +646,18 @@ export class SentinelMonitor extends DurableObject<Env> {
             sourceUrl: snapshot.sourceUrl,
             lastSuccessfulCheckAt,
             lastStatusChangeAt: snapshot.lastStatusChangeAt,
+          }
+        : null,
+      blockbuster: bbSnapshot
+        ? {
+            title: bbSnapshot.title,
+            primaryState: bbSnapshot.primaryState,
+            releaseStatus: bbSnapshot.releaseStatus,
+            bookingStatus: bbSnapshot.bookingStatus,
+            activeShowtimesCount: bbSnapshot.activeShowtimes.length,
+            formats: bbSnapshot.formats,
+            sourceUrl: bbSnapshot.sourceUrl,
+            lastStatusChangeAt: bbSnapshot.lastStatusChangeAt,
           }
         : null,
       metrics,
@@ -831,8 +931,9 @@ export class SentinelMonitor extends DurableObject<Env> {
       case "/status": {
         const cfg = this.store.getConfig();
         const snap = this.store.getMovieSnapshot(this.settings.movieSlug);
+        const bbSnap = this.store.getMovieSnapshot(BLOCKBUSTER_MOVIE_KEY);
         const metrics = this.store.getMetrics();
-        reply = renderStatusCommand(cfg, snap, metrics);
+        reply = renderStatusCommand(cfg, snap, metrics, bbSnap);
         break;
       }
       case "/health": {
