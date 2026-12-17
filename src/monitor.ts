@@ -45,6 +45,7 @@ import type {
   InlineButton,
   MovieObservation,
   MovieSnapshot,
+  ShowtimeInfo,
 } from "./types.ts";
 import { computeBackoffMs, escapeHtml, safeLog, sha256Hex } from "./utils.ts";
 
@@ -602,7 +603,8 @@ export class SentinelMonitor extends DurableObject<Env> {
       const sendTelegram = url.searchParams.get("notify") !== "0";
       const useBurst = url.searchParams.get("burst") === "1";
       const includeSubscribers = url.searchParams.get("all") === "1";
-      const res = await this.runSimulation(sendTelegram, useBurst, includeSubscribers);
+      const scenario = url.searchParams.get("scenario") === "new-show" ? "new-show" : "now-showing";
+      const res = await this.runSimulation(sendTelegram, useBurst, includeSubscribers, scenario);
       return Response.json(res);
     }
 
@@ -787,35 +789,103 @@ export class SentinelMonitor extends DurableObject<Env> {
     };
   }
 
-  private async runSimulation(sendTelegram: boolean, useBurst = false, includeSubscribers = false) {
+  private async runSimulation(
+    sendTelegram: boolean,
+    useBurst = false,
+    includeSubscribers = false,
+    scenario: "now-showing" | "new-show" = "now-showing"
+  ) {
     const nowIso = new Date().toISOString();
-    const baseObs: MovieObservation = {
-      movieId: "sim-movie-id",
-      slug: this.settings.movieSlug,
-      title: this.settings.movieTitle,
-      inNowShowingCatalogue: false,
-      inComingSoonCatalogue: true,
-      isNowShowingFlag: false,
-      isUpcomingFlag: true,
-      bdReleaseMode: "coming-soon",
-      bdReleaseDate: null,
-      internationalReleaseDate: "2026-12-18",
-      releaseClassification: "ComingSoon",
-      formats: ["2D", "3D"],
-      activeShowtimes: [],
-      sourceUrl: `${SITE_BASE_URL}/movies/${this.settings.movieSlug}`,
-      observedAt: nowIso,
-    };
-    const before = buildMovieSnapshot(baseObs, null);
+    let before: MovieSnapshot;
+    let after: MovieSnapshot;
 
-    const afterObs: MovieObservation = {
-      ...baseObs,
-      inNowShowingCatalogue: true,
-      inComingSoonCatalogue: false,
-      isNowShowingFlag: true,
-      isUpcomingFlag: false,
-    };
-    const after = buildMovieSnapshot(afterObs, before);
+    if (scenario === "new-show") {
+      const existingShow: ShowtimeInfo = {
+        id: "sim-existing-dec18",
+        date: "2026-12-18",
+        time: "14:00",
+        branchId: "sim-bashundhara",
+        branchName: "Bashundhara City",
+        hallId: "sim-hall-1",
+        hallName: "Hall 1",
+        format: "2D",
+        language: "English",
+        status: "Selling",
+        availableSeats: 5,
+        totalSeats: 120,
+        bookableOnline: true,
+        bookingUrl: `${SITE_BASE_URL}/showtimes`,
+      };
+      const newShow: ShowtimeInfo = {
+        id: "sim-new-dec19",
+        date: "2026-12-19",
+        time: "19:30",
+        branchId: "sim-centrepoint",
+        branchName: "Centrepoint, Uttara (TEST)",
+        hallId: "sim-hall-2",
+        hallName: "Hall 1 (Sample)",
+        format: "3D",
+        language: "English",
+        status: "Selling",
+        availableSeats: 42,
+        totalSeats: 120,
+        bookableOnline: true,
+        bookingUrl: `${SITE_BASE_URL}/showtimes`,
+      };
+      const baseObs: MovieObservation = {
+        movieId: "sim-movie-id",
+        slug: this.settings.movieSlug,
+        title: this.settings.movieTitle,
+        inNowShowingCatalogue: true,
+        inComingSoonCatalogue: false,
+        isNowShowingFlag: true,
+        isUpcomingFlag: false,
+        bdReleaseMode: "date",
+        bdReleaseDate: "2026-12-18",
+        internationalReleaseDate: "2026-12-18",
+        releaseClassification: "NowShowing",
+        formats: ["2D", "3D"],
+        activeShowtimes: [existingShow],
+        sourceUrl: `${SITE_BASE_URL}/movies/${this.settings.movieSlug}`,
+        observedAt: nowIso,
+      };
+      before = buildMovieSnapshot(baseObs, null);
+      after = buildMovieSnapshot(
+        {
+          ...baseObs,
+          activeShowtimes: [existingShow, newShow],
+        },
+        before
+      );
+    } else {
+      const baseObs: MovieObservation = {
+        movieId: "sim-movie-id",
+        slug: this.settings.movieSlug,
+        title: this.settings.movieTitle,
+        inNowShowingCatalogue: false,
+        inComingSoonCatalogue: true,
+        isNowShowingFlag: false,
+        isUpcomingFlag: true,
+        bdReleaseMode: "coming-soon",
+        bdReleaseDate: null,
+        internationalReleaseDate: "2026-12-18",
+        releaseClassification: "ComingSoon",
+        formats: ["2D", "3D"],
+        activeShowtimes: [],
+        sourceUrl: `${SITE_BASE_URL}/movies/${this.settings.movieSlug}`,
+        observedAt: nowIso,
+      };
+      before = buildMovieSnapshot(baseObs, null);
+
+      const afterObs: MovieObservation = {
+        ...baseObs,
+        inNowShowingCatalogue: true,
+        inComingSoonCatalogue: false,
+        isNowShowingFlag: true,
+        isUpcomingFlag: false,
+      };
+      after = buildMovieSnapshot(afterObs, before);
+    }
 
     const firstEvents = await detectEvents(before, after, { isInitialScan: false, isTest: true });
     const repeatEvents = await detectEvents(after, after, { isInitialScan: false, isTest: true });
