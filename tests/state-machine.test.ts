@@ -343,4 +343,75 @@ describe("Movie state machine & change detection", () => {
     expect(types).toContain("NOW_SHOWING");
     expect(types).toContain("ADVANCE_BOOKING");
   });
+
+  it("never re-triggers ADVANCE_BOOKING when SOLD_OUT flickers back to 1 seat, and only sends NEW_SHOWTIMES for new shows", async () => {
+    const soldOutShow = makeShow({
+      id: "existing-1",
+      availableSeats: 0,
+      bookableOnline: false,
+      status: "SoldOut",
+    });
+    const reopenedShow = makeShow({
+      id: "existing-1",
+      availableSeats: 1,
+      bookableOnline: true,
+      status: "Selling",
+    });
+    const brandNewShow = makeShow({
+      id: "new-dec20-1",
+      date: "2026-12-20",
+      time: "18:00",
+      availableSeats: 100,
+      bookableOnline: true,
+      status: "Selling",
+    });
+
+    const soldOutSnap = buildMovieSnapshot(
+      makeBaseObs({
+        inNowShowingCatalogue: true,
+        inComingSoonCatalogue: false,
+        isNowShowingFlag: true,
+        isUpcomingFlag: false,
+        activeShowtimes: [soldOutShow],
+      }),
+      null,
+      NOW_MS
+    );
+    expect(soldOutSnap.bookingStatus).toBe("SOLD_OUT");
+
+    const flickerSnap = buildMovieSnapshot(
+      makeBaseObs({
+        inNowShowingCatalogue: true,
+        inComingSoonCatalogue: false,
+        isNowShowingFlag: true,
+        isUpcomingFlag: false,
+        activeShowtimes: [reopenedShow],
+      }),
+      soldOutSnap,
+      NOW_MS + 60_000
+    );
+    const flickerEvents = await detectEvents(soldOutSnap, flickerSnap, {
+      isInitialScan: false,
+      alreadyAlertedBookingLive: true,
+    });
+    expect(flickerEvents).toHaveLength(0);
+
+    const newShowSnap = buildMovieSnapshot(
+      makeBaseObs({
+        inNowShowingCatalogue: true,
+        inComingSoonCatalogue: false,
+        isNowShowingFlag: true,
+        isUpcomingFlag: false,
+        activeShowtimes: [soldOutShow, brandNewShow],
+      }),
+      soldOutSnap,
+      NOW_MS + 120_000
+    );
+    const newShowEvents = await detectEvents(soldOutSnap, newShowSnap, {
+      isInitialScan: false,
+      alreadyAlertedBookingLive: true,
+    });
+    expect(newShowEvents.map((e) => e.eventType)).toEqual(["NEW_SHOWTIMES"]);
+    expect((newShowEvents[0]!.payload.shows as ShowtimeInfo[]).map((s) => s.id)).toEqual(["new-dec20-1"]);
+  });
 });

@@ -246,7 +246,10 @@ export class SentinelMonitor extends DurableObject<Env> {
         this.store.saveMovieSnapshot(nextSnapshot);
       }
 
-      const events = await detectEvents(previousSnapshot, nextSnapshot, { isInitialScan });
+      const events = await detectEvents(previousSnapshot, nextSnapshot, {
+        isInitialScan,
+        alreadyAlertedBookingLive: this.store.hasRecordedBookingLive(target.slug),
+      });
       let eventsEnqueued = 0;
       for (const evt of events) {
         const rendered = renderEventNotification(evt);
@@ -420,7 +423,10 @@ export class SentinelMonitor extends DurableObject<Env> {
         this.store.saveMovieSnapshot(nextBb);
       }
 
-      const rawEvents = await detectEvents(prevBb, nextBb, { isInitialScan: !prevBb });
+      const rawEvents = await detectEvents(prevBb, nextBb, {
+        isInitialScan: !prevBb,
+        alreadyAlertedBookingLive: this.store.hasRecordedBookingLive(BLOCKBUSTER_MOVIE_KEY),
+      });
       const actionableEvents = rawEvents.filter((e) => e.eventType !== "STARTUP");
       let enqueued = 0;
       for (const evt of actionableEvents) {

@@ -150,7 +150,7 @@ export function hasSnapshotMateriallyChanged(
 export async function detectEvents(
   previous: MovieSnapshot | null,
   current: MovieSnapshot,
-  options: { isInitialScan: boolean; isTest?: boolean }
+  options: { isInitialScan: boolean; isTest?: boolean; alreadyAlertedBookingLive?: boolean }
 ): Promise<DetectedEvent[]> {
   const events: DetectedEvent[] = [];
   const testPrefix = options.isTest ? "test:" : "";
@@ -223,9 +223,11 @@ export async function detectEvents(
 
   const bookableShows = current.activeShowtimes.filter((s) => s.bookableOnline);
   const wasBookable =
-    previous !== null &&
-    (previous.bookingStatus === "ADVANCE_BOOKING_OPEN" ||
-      previous.bookingStatus === "BOOKING_AVAILABLE");
+    Boolean(options.alreadyAlertedBookingLive) ||
+    (previous !== null &&
+      (previous.bookingStatus === "ADVANCE_BOOKING_OPEN" ||
+        previous.bookingStatus === "BOOKING_AVAILABLE" ||
+        previous.bookingStatus === "SOLD_OUT"));
   const isNowBookable =
     current.bookingStatus === "ADVANCE_BOOKING_OPEN" ||
     current.bookingStatus === "BOOKING_AVAILABLE";
@@ -248,9 +250,7 @@ export async function detectEvents(
     const firstShow = prioritizedShows[0]!;
     const isAdvance = current.bookingStatus === "ADVANCE_BOOKING_OPEN";
     const eventType = isAdvance ? "ADVANCE_BOOKING" : "BOOKING_AVAILABLE";
-    const fp = await sha256Hex(
-      `${testPrefix}booking_live:${current.slug}:${eventType}:${firstShow.id}:${firstShow.date}:${firstShow.time}:${firstShow.branchId}`
-    );
+    const fp = await sha256Hex(`${testPrefix}booking_live:${current.slug}`);
     events.push({
       fingerprint: fp,
       movieSlug: current.slug,

@@ -317,6 +317,18 @@ export class SentinelStorage {
     );
   }
 
+  hasRecordedBookingLive(movieSlug: string): boolean {
+    const rows = this.sql
+      .exec(
+        `SELECT 1 FROM detected_events
+         WHERE movie_slug = ? AND event_type IN ('ADVANCE_BOOKING', 'BOOKING_AVAILABLE')
+         LIMIT 1`,
+        movieSlug
+      )
+      .toArray();
+    return rows.length > 0;
+  }
+
   recordEventAndEnqueue(
     event: DetectedEvent,
     text: string,
