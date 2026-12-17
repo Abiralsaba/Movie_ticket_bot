@@ -72,6 +72,7 @@ export class SentinelMonitor extends DurableObject<Env> {
   private readonly store: SentinelStorage;
   private readonly settings: ReturnType<typeof getRuntimeSettings>;
   private isScanning = false;
+  private lastBlockbusterCheckAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -209,9 +210,11 @@ export class SentinelMonitor extends DurableObject<Env> {
         nowMs - config.lastCatalogueCheckAt >= config.catalogueIntervalSec * 1000;
 
       const shouldScanBlockbuster =
-        includeCatalogues || this.store.getMovieSnapshot(BLOCKBUSTER_MOVIE_KEY) === null;
+        options.forceCatalogue ||
+        this.store.getMovieSnapshot(BLOCKBUSTER_MOVIE_KEY) === null ||
+        nowMs - this.lastBlockbusterCheckAt >= 60_000;
       const bbEventsEnqueued = shouldScanBlockbuster
-        ? await this.scanBlockbusterIsolated(true, nowMs)
+        ? await this.scanBlockbusterIsolated(includeCatalogues, nowMs)
         : 0;
 
       const scan = await scanStarCineplex({
@@ -396,6 +399,7 @@ export class SentinelMonitor extends DurableObject<Env> {
   }
 
   private async scanBlockbusterIsolated(includeHomeCheck: boolean, nowMs: number): Promise<number> {
+    this.lastBlockbusterCheckAt = nowMs;
     const bbHealth = this.store.getSourceHealth(BLOCKBUSTER_SOURCE_NAME);
     if (bbHealth.suspended) return 0;
 

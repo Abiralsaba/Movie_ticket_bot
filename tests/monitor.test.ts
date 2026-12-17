@@ -539,8 +539,8 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     mock.blockbusterLive = true;
     const id = env.SENTINEL_MONITOR.idFromName("cineplex-sentinel-primary");
     const stub = env.SENTINEL_MONITOR.get(id) as DurableObjectStub<SentinelMonitor>;
-    await runInDurableObject(stub, (_instance, state) => {
-      state.storage.sql.exec(`UPDATE monitor_config SET last_catalogue_check_at = 0 WHERE id = 1`);
+    await runInDurableObject(stub, (instance) => {
+      (instance as unknown as { lastBlockbusterCheckAt: number }).lastBlockbusterCheckAt = 0;
     });
     await runDurableObjectAlarm(stub);
 
@@ -550,8 +550,8 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(bbAlerts.length).toBeGreaterThanOrEqual(4);
     const countAfterDrop = mock.sentTelegramPayloads.length;
 
-    await runInDurableObject(stub, (_instance, state) => {
-      state.storage.sql.exec(`UPDATE monitor_config SET last_catalogue_check_at = 0 WHERE id = 1`);
+    await runInDurableObject(stub, (instance) => {
+      (instance as unknown as { lastBlockbusterCheckAt: number }).lastBlockbusterCheckAt = 0;
     });
     await runDurableObjectAlarm(stub);
     expect(mock.sentTelegramPayloads).toHaveLength(countAfterDrop);
