@@ -556,4 +556,25 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     await runDurableObjectAlarm(stub);
     expect(mock.sentTelegramPayloads).toHaveLength(countAfterDrop);
   });
+
+  it("sends exactly 1 alert (not 4x burst) when NEW_SHOWTIMES are added", async () => {
+    const mock = installFetchMock({ nowShowing: true, activeShow: true });
+    await SELF.fetch("https://sentinel.test/api/start", { method: "POST", headers: ADMIN_AUTH });
+    const simRes = await SELF.fetch("https://sentinel.test/api/simulate?burst=1&scenario=new-show", {
+      method: "POST",
+      headers: ADMIN_AUTH,
+    });
+    expect(simRes.status).toBe(200);
+    const sim = (await simRes.json()) as {
+      ok: boolean;
+      eventType: string;
+      telegramSentCount: number;
+    };
+    expect(sim.ok).toBe(true);
+    expect(sim.eventType).toBe("NEW_SHOWTIMES");
+    expect(sim.telegramSentCount).toBe(1);
+    const lastPayload = mock.sentTelegramPayloads[mock.sentTelegramPayloads.length - 1];
+    expect(lastPayload?.text).toContain("NEW DOOMSDAY SHOWTIMES");
+    expect(lastPayload?.text).not.toContain("ALERT 1/4");
+  });
 });

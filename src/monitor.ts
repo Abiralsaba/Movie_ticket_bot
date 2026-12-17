@@ -56,7 +56,6 @@ const URGENT_BURST_EVENTS = new Set([
   "NOW_SHOWING",
   "ADVANCE_BOOKING",
   "BOOKING_AVAILABLE",
-  "NEW_SHOWTIMES",
 ]);
 const SUBSCRIBER_MOVIE_EVENTS = new Set([
   "NOW_SHOWING",
@@ -952,7 +951,10 @@ export class SentinelMonitor extends DurableObject<Env> {
     let subscribersNotified = 0;
     if (sendTelegram && targetEvent) {
       const rendered = renderEventNotification(targetEvent, { isTest: true });
-      const totalBuzzes = useBurst ? this.settings.urgentAlertBurstCount : 1;
+      const totalBuzzes =
+        useBurst && URGENT_BURST_EVENTS.has(targetEvent.eventType)
+          ? this.settings.urgentAlertBurstCount
+          : 1;
       const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
       const adminChatId = this.env.TELEGRAM_CHAT_ID ?? "";
       const subs = includeSubscribers
