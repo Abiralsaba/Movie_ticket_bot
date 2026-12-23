@@ -577,4 +577,54 @@ describe("SentinelMonitor Durable Object integration & resilience tests", () => 
     expect(lastPayload?.text).toContain("NEW DOOMSDAY SHOWTIMES");
     expect(lastPayload?.text).not.toContain("ALERT 1/4");
   });
+
+  it("broadcasts an admin announcement to admin and all subscribers via /api/broadcast", async () => {
+    const mock = installFetchMock({ nowShowing: false });
+    await SELF.fetch("https://sentinel.test/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret",
+      },
+      body: JSON.stringify({
+        message: { chat: { id: 999999999 }, text: "/adduser 777888999 FriendOne" },
+      }),
+    });
+
+    const badRes = await SELF.fetch("https://sentinel.test/api/broadcast", {
+      method: "POST",
+      headers: { ...ADMIN_AUTH, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "   " }),
+    });
+    expect(badRes.status).toBe(400);
+
+    const res = await SELF.fetch("https://sentinel.test/api/broadcast", {
+      method: "POST",
+      headers: { ...ADMIN_AUTH, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Pausing for now, see you next banger!" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      adminNotified: boolean;
+      subscribersNotified: number;
+      subscribersTotal: number;
+    };
+    expect(body).toMatchObject({
+      ok: true,
+      adminNotified: true,
+      subscribersNotified: 1,
+      subscribersTotal: 1,
+    });
+    expect(
+      mock.sentTelegramPayloads.some(
+        (p) => p.chat_id === "999999999" && p.text.includes("next banger")
+      )
+    ).toBe(true);
+    expect(
+      mock.sentTelegramPayloads.some(
+        (p) => p.chat_id === "777888999" && p.text.includes("next banger")
+      )
+    ).toBe(true);
+  });
 });
