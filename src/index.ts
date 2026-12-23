@@ -76,6 +76,7 @@ export default {
       "/api/test-notification": { method: "POST", internalPath: "/internal/test-notification" },
       "/api/connectivity-test": { method: "POST", internalPath: "/internal/connectivity-test" },
       "/api/simulate": { method: "POST", internalPath: "/internal/simulate" },
+      "/api/broadcast": { method: "POST", internalPath: "/internal/broadcast" },
     };
 
     const route = adminRoutes[path];
@@ -86,7 +87,12 @@ export default {
       const stub = getMonitorStub(env);
       const forwardUrl = new URL(`https://sentinel.internal${route.internalPath}`);
       forwardUrl.search = url.search;
-      return stub.fetch(forwardUrl.toString(), { method });
+      const contentType = request.headers.get("content-type");
+      return stub.fetch(forwardUrl.toString(), {
+        method,
+        ...(contentType ? { headers: { "Content-Type": contentType } } : {}),
+        ...(method === "POST" ? { body: request.body } : {}),
+      });
     }
 
     return Response.json({ error: "Not found" }, { status: 404 });

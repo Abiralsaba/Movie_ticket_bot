@@ -621,6 +621,16 @@ export class SentinelMonitor extends DurableObject<Env> {
       return Response.json(res);
     }
 
+    if (method === "POST" && path === "/internal/broadcast") {
+      const body = (await request.json().catch(() => null)) as { message?: string } | null;
+      const message = typeof body?.message === "string" ? body.message.trim() : "";
+      if (!message || message.length > 3500) {
+        return Response.json({ ok: false, error: "Provide a message between 1 and 3500 characters" }, { status: 400 });
+      }
+      const res = await this.broadcastAnnouncement(message);
+      return Response.json(res, { status: res.ok ? 200 : 502 });
+    }
+
     if (method === "POST" && path === "/internal/telegram-update") {
       const payload = (await request.json().catch(() => null)) as {
         message?: {
@@ -799,6 +809,38 @@ export class SentinelMonitor extends DurableObject<Env> {
     return {
       ...result,
       ...(includeSubscribers ? { subscribersNotified, subscribersTotal } : {}),
+    };
+  }
+
+  private async broadcastAnnouncement(htmlMessage: string) {
+    const botToken = this.env.TELEGRAM_BOT_TOKEN ?? "";
+    const adminChatId = this.env.TELEGRAM_CHAT_ID ?? "";
+    const adminRes = await sendTelegramMessage(botToken, adminChatId, htmlMessage);
+
+    const subs = this.store
+      .getSubscribers()
+      .map((s) => s.chatId)
+      .filter((id) => id !== adminChatId);
+
+    const subResults = await Promise.allSettled(
+      subs.map((subId) => sendTelegramMessage(botToken, subId, htmlMessage))
+    );
+    const subscribersNotified = subResults.filter(
+      (r) => r.status === "fulfilled" && r.value.ok
+    ).length;
+
+    const metrics = this.store.getMetrics();
+    metrics.lastNotificationStatus = adminRes.ok
+      ? `SENT (BROADCAST +${subscribersNotified}/${subs.length} subs) at ${new Date().toISOString()}`
+      : `FAILED (BROADCAST): ${adminRes.error ?? "unknown"}`;
+    this.store.saveMetrics(metrics);
+
+    return {
+      ok: adminRes.ok,
+      adminNotified: adminRes.ok,
+      subscribersNotified,
+      subscribersTotal: subs.length,
+      ...(adminRes.error ? { error: adminRes.error } : {}),
     };
   }
 
